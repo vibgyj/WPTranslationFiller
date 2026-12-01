@@ -11,6 +11,34 @@ function setPriorityValue(cell, value) {
     }
     span.textContent = value;
 }
+// here we define all regexes
+    //new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%| # /gi);
+    // const placeHolderRegex = new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi);
+    //const placeHolderRegex = /%(\d+\$?)?[a-z]|&#\d{1,4};|&#x[\da-fA-F]{1,4};|&\w{2,6};|%\w+%/gi; <- this one does work 
+    const placeHolderRegex = /%%|%(\d+\$)?[-+0#]*\d*(\.\d+)?[a-z]|&#\d{1,4};|&#x[\da-f]{1,4};|&\w{2,6};|%\w+%/gi;
+    const placeholderRegex = /<x\s+id\s*=\s*"(special_var\d+)"\s*(?:\/>|><\/x>)/gi;
+    // 07-10 const linkRegex = /((https?|ftp|file):\/\/[^\s]+|\bwww\.[^\s]+)/gi;
+    const linkRegex = /\b(?:(?:https?|ftp|file):\/\/|www\.)[^\s"'<>]+[^\s"'<>.,;:!?)\]]/gi;
+    const codeRegex = /<code[^>]*>[\s\S]*?<\/code>/gi;
+    // the below regex did not work for links
+    //const linkRegex = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|]<a[^>]*>|<span[^>]*>)/ig;
+    // the below regex is to prevent DeepL to crash or make no sence of the translation
+    const markupRegex = /<span[^>]*>|<a[^>]*>|&#[0-9]+;|&[a-zA-Z0-9]+;|&|<ul[^>]*>|<li[^>]*>/g;
+    const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2018\u2019\u201C\u201D\u2026]/g;
+    const GoogleRegex = /%(\d{1,2})?\$?[sdl]/gi;
+
+// old regexes for special characters, kept for reference
+
+//const specialChar = new RegExp(/ # | #|\#|\t|\r\n|\r|\n|&#->/ig);
+//const specialChar = /<[^>]+>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|\#|#/gi;
+//const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|[\r\n\t#]/gi;
+//const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|[#?]/g;
+// 18-07 const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#/g;
+//const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2013\u2014\u2018\u2019\u201C\u201D\u2026]/g;
+// removed replacing '-' special char because it is causing problems in translation result from Deepl
+//const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2018\u2019\u201C\u201D\u2026]/g;
+//const GoogleRegex = /%(\d{1,2})?\$?[sdl]/gi;
+
 
 // true als het woord na de eerste positie nog een hoofdletter bevat (bijv. WPConsent, iPhone, PayPal)
 function hasInnerCapital(word) {
@@ -903,8 +931,8 @@ function convertArrowGlossaryToArray(glossaryString) {
 
 
 function applyOpenAiGlossary(text, Gloss) {
-    console.debug("Applying glossary:", text);
-    console.debug("Glossary:", Gloss);
+    //console.debug("Applying glossary:", text);
+    //console.debug("Glossary:", Gloss);
     if (!text || !Gloss) return text;
 
     // Zet HTML-entiteiten (zoals &#235;) om naar gewone tekens (ë)
@@ -945,7 +973,6 @@ function applyOpenAiGlossary(text, Gloss) {
         }
     }
 
-    console.debug("result:", result);
     return result;
 }
 
@@ -2043,9 +2070,9 @@ async function validateOld(showDiff) {
                 let originalElem = record.querySelector(".original");
                 counter++;
                 current = document.querySelector("#editor-" + row + " div.editor-panel__left div.panel-header span.panel-header__bubble");
-                textareaElem = record.querySelector(".translation.foreign-text");
+                textareaElem = await record.querySelector(".translation.foreign-text");
                 //console.debug("current:", current.innerText)
-                //console.debug("textareaElem:", textareaElem)
+                console.debug("textareaElem:", textareaElem)
                 let showName = false;
                 //let showDiff = true;
                 if (textareaElem != null) {
@@ -2073,6 +2100,10 @@ async function validateOld(showDiff) {
                 return record; // Return the processed record (if needed)
             } catch (error) {
                 console.error('Error processing record:', error.message);
+                console.debug("record!:", record)
+                if (progressbar) {
+                    progressbar.style.display = "none";
+                }
                 throw error;
             }
         };
@@ -2084,22 +2115,23 @@ async function validateOld(showDiff) {
                 for (let i = 0; i < records.length; i++) {
                     await processRecordWithDelay(records[i], delayBetweenProcessing);
                     if (i < records.length - 1) {
-                        await new Promise(resolve => setTimeout(resolve, delayBetweenProcessing)) 
+                        await new Promise(resolve => setTimeout(resolve, delayBetweenProcessing))
                     }
                     else {
                         if ((records.length) > 1) {
-                            let check=__("Check old is ready")
+                            let check = __("Check old is ready")
                             toastbox("info", check, "2500", "Checked");
-                          //  let check=__("Check old is ready")
-                          //      messageBox("info", check)
-                            }
-                    // checking old records done
-                        progressbar = document.querySelector(".indeterminate-progress-bar");
-                        let progressbarStyle = document.querySelector(".indeterminate-progress-bar__progress");
+                            //  let check=__("Check old is ready")
+                            //      messageBox("info", check)
 
-                        progressbarStyle.style.animation = 'none'
-                        progressbar.style.display = "none";            
+                            // checking old records done
+                            progressbar = document.querySelector(".indeterminate-progress-bar");
+                            let progressbarStyle = document.querySelector(".indeterminate-progress-bar__progress");
+
+                            progressbarStyle.style.animation = 'none'
+                            progressbar.style.display = "none";
                         }
+                    }
                 }
             } catch (error) {
                 console.error('Error processing records:', error.message);

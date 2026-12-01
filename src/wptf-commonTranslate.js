@@ -86,26 +86,7 @@ function setPostTranslationReplace(postTranslationReplace, formal) {
     }
 }
 
-                       //new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%| # /gi);
-// const placeHolderRegex = new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi);
-const placeHolderRegex = /%(\d+\$?)?[a-z]|&#\d{1,4};|&#x[\da-fA-F]{1,4};|&\w{2,6};|%\w+%/gi;
-// 07-10 const linkRegex = /((https?|ftp|file):\/\/[^\s]+|\bwww\.[^\s]+)/gi;
-const linkRegex = /\b(?:(?:https?|ftp|file):\/\/|www\.)[^\s"'<>]+[^\s"'<>.,;:!?)\]]/gi;
-const codeRegex = /<code[^>]*>[\s\S]*?<\/code>/gi;
-// the below regex did not work for links
-//const linkRegex = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|]<a[^>]*>|<span[^>]*>)/ig;
-// the below regex is to prevent DeepL to crash or make no sence of the translation
-const markupRegex = /<span[^>]*>|<a[^>]*>|&#[0-9]+;|&[a-zA-Z0-9]+;|&|<ul[^>]*>|<li[^>]*>/g;
 
-//const specialChar = new RegExp(/ # | #|\#|\t|\r\n|\r|\n|&#->/ig);
-//const specialChar = /<[^>]+>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|\#|#/gi;
-//const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|[\r\n\t#]/gi;
-//const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|[#?]/g;
-// 18-07 const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#/g;
-//const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2013\u2014\u2018\u2019\u201C\u201D\u2026]/g;
-// removed replacing '-' special char because it is causing problems in translation result from Deepl
-const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2018\u2019\u201C\u201D\u2026]/g;
-const GoogleRegex = /%(\d{1,2})?\$?[sdl]/gi;
 
 
 // Stores used to restore the originals after translation.
@@ -115,6 +96,7 @@ let linkStore = [];      // linkvar1 / XXX1 / {linkvar1} -> linkStore[0], ...
 let specialCharMap = {}; // "special_var1" -> original character(s), "YYY1" -> ...
 
 // Placeholder regex shared by lingvanex, groq, Ollama and LMstudio
+                                 /%(\d+\$?)?[a-z]|&#\d{1,4};|&#x[\da-fA-F]{1,4};|&\w{2,6};|%\w+%/gi;
 const INLINE_PLACEHOLDER_REGEX = /%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi;
 
 // Replaces every match in one pass, so each match is replaced exactly where it was found.
@@ -170,6 +152,9 @@ async function preProcessOriginal(original, preverbs, translator) {
 
     // 5. Translator-specific step: exactly one case runs
     switch (translator) {
+        case "cerebras":
+            // Links already protected in step 3
+            break;
         case "openRouter":
             // Links already protected in step 3
             break;
@@ -215,9 +200,6 @@ async function preProcessOriginal(original, preverbs, translator) {
             placeholderMap = {};
             original = replaceWithTokens(original, INLINE_PLACEHOLDER_REGEX, (n) => `<x id="var${n}"/>`,
                 (token, match) => { placeholderMap[token] = match; });
-         //   placeholderMap = {};
-         //   original = replaceWithTokens(original, INLINE_PLACEHOLDER_REGEX, (n) => `var_${n}`,
-           //     (token, match) => { placeholderMap[token] = match; });
             break;
 
         case "Ollama":
@@ -306,8 +288,6 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
     let formal = checkFormal(false);
     const verbMap = Object.fromEntries(replaceVerb.map(v => [v[0], v[1]]));
     const verbRegex = new RegExp(replaceVerb.map(v => escapeRegex(v[0])).join('|'), 'g');
-    //console.debug("postprocessOriginal:", original) 
-    //console.debug("postprocesstranslation:", translatedText)
     const traceDash = (stap, txt) => {
         if (txt && !txt.includes("\u2014")) console.warn("— VERDWENEN na:", stap, JSON.stringify(txt));
     };
@@ -350,7 +330,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         //console.debug("we are in google post process after replacing", "'"+ translatedText + "'")
         //translatedText =  restorePlaceholdersAfterTranslation(translatedText, original)
     }
-    else if (translator == "lingvanex" || translator == "groq" || translator == 'meta') {
+    else if (translator == "lingvanex" || translator == 'meta') {
         // We need to put back the %s etc
         // Vervang elk token terug door zijn originele waarde
         for (const [token, originalValue] of Object.entries(placeholderMap)) {
@@ -358,6 +338,22 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
             translatedText = translatedText.replace(regex, originalValue);
 
         }
+       // const matches = original.matchAll(placeHolderRegex);
+       // if (matches != null) {
+          //  let index = 0;
+          //  for (const match of matches) {
+            //    translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
+             //   index++;
+            //}
+       // }
+    }
+    else if (translator == "groq" || translator == "cerebras") {
+        //console.debug("we are in groq post process before replacing placeholders:", translatedText)
+       // for (const [token, originalValue] of Object.entries(placeholderMap)) {
+       //     translatedText = translatedText.replaceAll(token, originalValue);
+       // }
+        
+        // placeholderRegex is defined in functions.js
         const matches = original.matchAll(placeHolderRegex);
         if (matches != null) {
             let index = 0;
@@ -366,10 +362,12 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 index++;
             }
         }
+        //console.debug("we are in groq post process after replacing placeholders:", translatedText)
     }
+
     else if (translator == "Ollama") {
         //console.debug("we are in Ollama post process before replacing placeholders:", translatedText)
-        const placeholderRegex = /%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi;
+        
         // We need to put back the %s etc
         for (const token in placeholderMap) {
             const originalValue = placeholderMap[token];
@@ -466,7 +464,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
             }
         }
         
-         const matches = original.matchAll(placeHolderRegex);
+        const matches = original.matchAll(placeHolderRegex);
         if (matches != null) {
           let index = 0;
           for (const match of matches) {
@@ -511,7 +509,6 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         }
         // placeholderMap = { token: origineleWaarde }
         translatedText = restorePlaceholders(translatedText, placeholderMap)
-       
       
     }
     
@@ -548,11 +545,21 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 translatedText = translatedText.substring(0, translatedText.length - 1)
             }
         }
-        const matches = original.matchAll(placeHolderRegex);
+        // placeholderRegex is defined in functions.js
+        var matches = original.matchAll(placeHolderRegex);
         if (matches != null) {
             let index = 0;
             for (const match of matches) {
                 translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
+                index++;
+            }
+        }
+        matches = original.matchAll(placeHolderRegex);
+        if (matches != null) {
+            let index = 1;
+            for (const match of matches) {
+                translatedText = translatedText.replaceAll(`{var ${index}}`, match[0]);  // <-- match[0] ipv match
+                //translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
                 index++;
             }
         }
@@ -885,15 +892,15 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
 function replace_special_var(original, translatedNewText) {
     //console.log('RAW:', JSON.stringify(translatedNewText));
     //const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|[#?]/g;
-    const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2013\u2014\u2018\u2019\u201C\u201D\u2026]/g;
+    const mySpecialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2013\u2014\u2018\u2019\u201C\u201D\u2026]/g;
     const placeholderMap = {};
     let index = 1;
-    for (const charmatch of original.matchAll(specialChar)) {
+    for (const charmatch of original.matchAll(mySpecialChar)) {
         placeholderMap[`special_var${index}`] = charmatch[0];
         index++;
     }
 
-    const placeholderRegex = /<x\s+id\s*=\s*"(special_var\d+)"\s*(?:\/>|><\/x>)/gi;
+    
     return translatedNewText.replace(placeholderRegex, (match, id) => {
         if (toBoolean(DebugMode)) console.debug("Replacing placeholder:", placeholderMap[id] ?? match)
         return placeholderMap[id] ?? match;
@@ -1055,12 +1062,21 @@ function check_hyphen(translatedText, spellCheckIgnore) {
         let strippedWord = normalized.replace(/[.:;!?\,]+$/g, "");
         let firstPart = strippedWord.split("-")[0];
         if (firstPart.startsWith("(")) {
-            firstPart = firstPart.substr(1);
+            firstPart = firstPart.slice(1);
         }
 
         if (lines.some(ignore => firstPart === ignore)) {
-            // Alleen bij een match: eerste streepje (van welk type ook) vervangen door spatie
-            word = word.replace(/[-\u2010-\u2014]/, " ");
+            const dashPos = word.search(/[-\u2010-\u2014]/);
+            if (dashPos !== -1) {
+                const rest = word.slice(dashPos + 1);
+                if (/^[.:;!?,)]*$/.test(rest)) {
+                    // Streepje aan het eind van het woord (bv. "CSS-" of "CSS-,"): weghalen
+                    word = word.slice(0, dashPos) + rest;
+                } else {
+                    // Streepje tussen woorddelen (bv. "JavaScript-broncode"): spatie
+                    word = word.slice(0, dashPos) + " " + rest;
+                }
+            }
         }
 
         capsArray.push(word);
@@ -3930,7 +3946,7 @@ async function determineType(row, record) {
 
 
 
-async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyOpenAI, apikeyOpenRouter, apikeyMistral, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, OpenRouterSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, counter, is_entry, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, MistralSelect, LMStudioWait, apikeygroq, groqSelect, mycontext,apikeylaraAccessKeyId, laraAccessKeySecret) {
+async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyOpenAI, apikeyOpenRouter, apikeyMistral, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, OpenRouterSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, counter, is_entry, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, MistralSelect, LMStudioWait, apikeygroq, groqSelect, mycontext,apikeylaraAccessKeyId, laraAccessKeySecret, apikeyCerebras) {
     
     const [type, myTranslated] = await determineType(row, record);
     var translatedText = ""
@@ -4167,7 +4183,7 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
                 
                 let URL = "https://api.cerebras.ai/v1/chat/completions";
              //   console.debug("mycontext in cerebras:", mycontext)
-                result = await getTransOpenAI(original, destlang, record, apikeyCelebras, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", CerebrasSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+                result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                 if (result == "Error 401") {
                     messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                 } else if (result == "Error 403") {
@@ -4185,7 +4201,7 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
             }
             else if (transsel == "alibaba") {
                 let editor = false;
-                result = await getTransOpenAI(original, destlang, record, apikeyOpenAI, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+                result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                 if (result == "Error 401") {
                     messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                 } else if (result == "Error 403") {
@@ -4243,7 +4259,7 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
             }
             else if (transsel == "google") {
                 //console.debug("before google:",spellCheckIgnore)
-                result = await googleTranslate(original, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, editor, spellCheckIgnore, false);
+                result = await googleTranslate(original, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
                 if (errorstate == "Error 400") {
                     messageBox("error", __("API key not valid. Please pass a valid API key.<br>Please check your licence in the options!!!"));
                     //alert("API key not valid. Please pass a valid API key. \r\nPlease check your licence in the options!!!");
@@ -4349,8 +4365,7 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
                 }
             }
             else if (transsel == "OpenAI") {
-                 result = await getTransOpenAI(original, destlang,record, apikeyOpenAI, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, locale, convertToLower, DeeplFree, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss,URL,mycontext);
-               //result = await getTransOpenAI(original, destlang, record, apikeyOpenAI, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, is_entry);
+                result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
     
     if (result == "Error 400") {
         messageBox("error", __("Error in translation received status 400<br>Bad request - please check your API parameters (e.g. unsupported parameter for this model)."));
@@ -4509,7 +4524,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
             let editor = true;
             let URL = "https://api.cerebras.ai/v1/chat/completions";
           //  console.debug("mycontext in cerebras:", mycontext)
-            result = await getTransOpenAI(plural, destlang, record, apikeyCelebras, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", CerebrasSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+            result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
             if (result == "Error 401") {
                 messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
             } else if (result == "Error 403") {
@@ -4561,7 +4576,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
         }
         else if (transsel == "alibaba") {
             let editor = false;
-            result = await getTransOpenAI(plural, destlang, record, apikeyOpenAI, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+            result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
             if (result == "Error 401") {
                 messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
             } else if (result == "Error 403") {
@@ -4595,8 +4610,8 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
             }
         }
         else if (transsel == "google") {
-            let is_editor = true;
-            result = await googleTranslate(plural, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, is_editor, spellCheckIgnore, false);
+            let is_entry = true;
+            result = await googleTranslate(plural, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
             if (errorstate == "Error 400") {
                 messageBox("error", __("API key not valid. Please pass a valid API key.<br>Please check your licence in the options!!!"));
                 //alert("API key not valid. Please pass a valid API key. \r\nPlease check your licence in the options!!!");
@@ -4703,7 +4718,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                         }
         }
         else if (transsel == "OpenAI") {
-           result = await getTransOpenAI(plural, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, DeeplFree, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss,URL,mycontext);
+            result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
 
             if (result == "Error 401") {
                 messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
@@ -4970,7 +4985,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
          }
          else if (transsel == "alibaba") {
              let editor = false;
-             result = await getTransOpenAI(plural, destlang, record, apikeyOpenAI, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+             result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
              if (result == "Error 401") {
                  messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
              } else if (result == "Error 403") {
@@ -5008,8 +5023,9 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                             }
                        }
         }
-        else if (transsel == "google") {
-            result = await googleTranslate(plural, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, editor, spellCheckIgnore, false);
+         else if (transsel == "google") {
+             let is_entry=false
+             result = await googleTranslate(plural, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
             if (errorstate == "Error 400") {
                 messageBox("error", __("API key not valid. Please pass a valid API key.<br>Please check your licence in the options!!!"));
                 //alert("API key not valid. Please pass a valid API key. \r\nPlease check your licence in the options!!!");
@@ -5133,7 +5149,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                         }
         }
         else if (transsel == "OpenAI") {
-            result = await getTransOpenAI(plural, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, DeeplFree, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss,URL,mycontext);
+             result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
 
             if (result == "Error 401") {
                 messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
@@ -5338,9 +5354,11 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
-async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosoft, apikeyKimi, apikeyOpenAI, apikeyMistral, apikeyClaude, apikeyDeepSeek, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, MistralSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, ClaudePrompt, ClaudeModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, BatchSize, KimiSelect, CerebrasSelect, laraAccessKeyId, laraAccessKeySecret,apikeyMeta,MetaSelect) {
+
+async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosoft, apikeyKimi, apikeyOpenAI, apikeyMistral, apikeyClaude, apikeyDeepSeek, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, MistralSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, ClaudePrompt, ClaudeModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, BatchSize, KimiSelect, CerebrasSelect, laraAccessKeyId, laraAccessKeySecret, apikeyMeta, MetaSelect) {
+
     var myheader = document.querySelector('header');
-    
+    //console.debug("cereselect:", CerebrasSelect);
     //const template = `
     //console.debug("we are in translatePage",laraAccessKeyId, laraAccessKeySecret)
     // <div class="indeterminate-progress-bar">
@@ -5399,7 +5417,7 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
     else if (transsel == "cerebras") {
         let URL = "https://api.cerebras.ai/v1/chat/completions";
         const result = await translatePageOpenAI(
-            apikeyCerebras,            // API key (OpenAI key, or your Cerebras key)
+            apikeyOpenAI,            // API key (OpenAI key, or your Cerebras key)
             OpenAIPrompt,            // shared prompt template ({{toLanguage}}, {{tone}}, {{glossary}}, {{text}})
             transsel,               // transsel (as passed to translatePageGroq)
             destlang,               // target language code, e.g. "nl"
@@ -5407,14 +5425,19 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             postTranslationReplace, // post-translation replace rules
             formal,                 // formal flag
             convertToLower,         // convertToLower flag
-            CerebrasSelect,           // selected model, e.g. "gpt-4" or "gpt-oss-120b"
+            OpenAISelect,           // selected model, e.g. "gpt-4" or "gpt-oss-120b"
             OpenAItemp,             // temperature
             spellCheckIgnore,       // spellCheckIgnore
             OpenAITone,             // tone, e.g. "formal" / "strict"
             openAiGloss,            // glossary source
             URL,                    // Cerebras endpoint URL (ignored for OpenAI) ← NEW
-            BatchSize               // optional; defaults to 10 if omitted
+            BatchSize,
+            apikeyMeta,
+            MetaSelect,  
+            apikeyCerebras,
+            CerebrasSelect
         );
+
     }
     else if (transsel == "Claude") {
         let is_editor = false
@@ -5468,7 +5491,9 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             URL,                    // Cerebras endpoint URL (ignored for OpenAI) ← NEW
             BatchSize,             // optional; defaults to 10 if omitted
             apikeyMeta,
-            MetaSelect
+            MetaSelect,
+            apikeyCerebras,
+            CerebrasSelect
         );
     }
 
@@ -5476,7 +5501,7 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
      //   console.debug("we translate with openAI in batch")
         let URL = "https://api.meta.ai/v1/chat/completions";
         const result = await translatePageOpenAI(
-            apikeyOpenAI,            // API key (OpenAI key, or your Cerebras key, or Meta key)
+            apikeyOpenAI,            // API key (OpenAI key, or Meta key)
             OpenAIPrompt,            // shared prompt template ({{toLanguage}}, {{tone}}, {{glossary}}, {{text}})
             transsel,               // transsel (as passed to translatePageGroq)
             destlang,               // target language code, e.g. "nl"
@@ -5492,7 +5517,9 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             URL,                    // Cerebras endpoint URL (ignored for OpenAI) ← NEW
             BatchSize,               // optional; defaults to 10 if omitted
             apikeyMeta,
-            MetaSelect
+            MetaSelect,
+            apikeyCerebras,
+            CerebrasSelect
         );
     }
     else if (transsel == "openRouter") {
@@ -5670,7 +5697,8 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
                                             groqSelect,
                                             mycontext,
                                             laraAccessKeyId,
-                                            laraAccessKeySecret
+                                            laraAccessKeySecret,
+                                            apikeyCerebras
 
                                         );
 
@@ -6124,7 +6152,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         let editor = true;
                         let URL = "https://api.meta.ai/v1/chat/completions";
 
-                        result = await getTransOpenAI(original, destlang, e, apikeyCerebras, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", CerebrasSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext,apikeyMeta,MetaSelect);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext,apikeyMeta,MetaSelect,apikeyCerebras);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6139,7 +6167,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         let editor = true;
                         let URL = "https://api.cerebras.ai/v1/chat/completions";
                         
-                        result = await getTransOpenAI(original, destlang, e, apikeyCerebras, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", CerebrasSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss,transsel, URL,mycontext, apikeyMeta,MetaSelect);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6181,7 +6209,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     else if (transsel == "alibaba") {
                         let editor = true;
 
-                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6197,6 +6225,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         result = await translateWithGolinguist(original, "nl-nl", e, rowId, apikeyTranslatio, replacePreVerb, spellCheckIgnore, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry)
                     }
                     else if (transsel == "google") {
+                       // console.debug("google:", replacePreVerb)
                         result = await googleTranslate(original, destlang, e, apikey, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
                         if (errorstate == "Error 400") {
                             messageBox("error", __("API key not valid. Please pass a valid API key.<br>Please check your licence in the options!!!"));
@@ -6254,7 +6283,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     else if (transsel == "OpenAI") {
                         let editor = true;
                         
-                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL,mycontext);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6414,7 +6443,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         let editor = true;
                         let URL = "https://api.cerebras.ai/v1/chat/completions";
                         // console.debug("mycontext in cerebras:", mycontext)
-                        result = await getTransOpenAI(original, destlang, e, apikeyCerebras, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", CerebrasSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6432,7 +6461,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     else if (transsel == "alibaba") {
                         let editor = true;
 
-                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6448,7 +6477,8 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         result = await translateWithGolinguist(original, "nl-nl", e, rowId, apikeyTranslatio, replacePreVerb, spellCheckIgnore, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry)
                     }
                     else if (transsel == "google") {
-                        result = googleTranslate(original, destlang, e, apikey, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
+                        is_entry=false
+                        result = await googleTranslate(original, destlang, e, apikey, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
                         if (errorstate == "Error 400") {
                             messageBox("error", __("API key not valid. Please pass a valid API key.<br>Please check your licence in the options!!!"));
                         } else {
@@ -6540,7 +6570,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
                     else if (transsel == "OpenAI") {
                         let editor = true;
-                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL,mycontext);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -7422,6 +7452,7 @@ async function processTransl (original, translatedText, language, record, rowId,
     let formal = checkFormal(false);
     const start = Date.now()
     var mytranslatedText;
+    var is_pte = document.querySelector("#bulk-actions-toolbar-top") !== null;
     //console.debug("formal:", formal)
     if (toBoolean(DebugMode)) {
         console.debug("processTransl translatedText:", translatedText)
@@ -7509,24 +7540,32 @@ async function processTransl (original, translatedText, language, record, rowId,
         
         remove_all_gloss(leftPanel, preview, isPlural, rowId)
         mark_glossary(leftPanel, result.toolTip, mytranslatedText, rowId, false)
-        await mark_preview(preview, result.toolTip, mytranslatedText, rowId, false,0)
-        
+        await mark_preview(preview, result.toolTip, mytranslatedText, rowId, false, 0)
+        if (mytranslatedText == "No suggestions") {
+            if (is_pte) {
+                document.querySelector("#preview-" + rowId + " th input").checked = false;
+            }
+            else {
+                document.querySelector("#preview-" + rowId + " td input").checked = false;
+            }
+        }   
     }
     else {
         // PSS 09-04-2021 added populating plural text
         // PSS 09-07-2021 additional fix for issue #102 plural not updated
        // console.debug("current innertext", current.innerText)
-        // console.debug("We have a plural 6923")
+        //console.debug("We have a plural 7519")
         let isPlural = true
+        //console.debug("current innertext", current.innerText) 
         if (current != "null" && current.innerText == "current" && current.innerText == "waiting" && current.innerText == "transFill" && current.innerText == "untranslated") {
             plural_row = myRowId.split("-")[0];
-           // console.debug('rowId plural:', row)
+            //console.debug('rowId plural:', row)
             textareaElem1 = record.querySelector("textarea#translation_" + plural_row + "_0");
-            //console.debug("processTransl texareaElem:",textareaElem1)
+            //console.debug("processTransl texareaElem1:",textareaElem1)
         }
         else {
-           // console.debug("we have a problem possibly untranslated")
-           // console.debug("we have plural line:",plural_line)
+           //console.debug("we have a problem possibly untranslated")
+           //console.debug("we have plural line:",plural_line)
             //check_span_missing(rowId, plural_line);
             let newrow = myRowId.split("-")[1];
             if (typeof newrow == "undefined") {
@@ -7574,6 +7613,7 @@ async function processTransl (original, translatedText, language, record, rowId,
                 }
                 if (plural_line == 2) {
                     // Select the second li
+                    //console.debug("we update second line in plural:", mytranslatedText)
                     await check_span_missing(myRowId, plural_line);
                     const root = document.querySelector("#preview-" + myRowId);
                     
@@ -7583,21 +7623,23 @@ async function processTransl (original, translatedText, language, record, rowId,
                     );
                     //console.debug("preview:",translationSpans)
                     //console.debug("translationSpans:", translationSpans.length, translationSpans,plural_line)
-                    let previewElem2 = translationSpans[plural_line] || null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
+                    // 20-11-2026 We need to add 1 to the found preview otherwise the single line will be updated instead of the plural line, but if the label "locale" is present, then we need to subtract 1 from the found preview
+                    let previewElem2 = translationSpans[plural_line] +1|| null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
                     if (previewElem2 == null) {
                        let previewElem2 = translationSpans[plural_line] -1|| null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
 
                     }
-                    if (previewElem2 != null) {
-                       previewElem2.innerText = mytranslatedText;
-                       previewElem2.value = mytranslatedText;
+                    //console.debug("plural_line:", plural_line, "previewElem2:", previewElem2) 
+                    if (previewElem2 != null && plural_line != 1) {
+                        previewElem2.innerText = mytranslatedText;
+                        previewElem2.value = mytranslatedText;
                     } else {
                         console.debug("Geen Plural translation-text voor rowId", myRowId, "| spans:", translationSpans.length);
                     }
                     //console.debug("previewElem:",previewElem2)
                     textareaElem2 = document.querySelector("textarea#translation_" + myRowId + "_1");
                     //console.debug("We have plural_line 2 we are updating the editor:",textareaElem2)
-                  //console.debug("plural line 2 we are updating the editor:", textareaElem2, plural_line)
+                    //console.debug("plural line 2 we are updating the editor:", textareaElem2, plural_line)
                     textareaElem2.innerText = mytranslatedText;
                     textareaElem2.value = mytranslatedText;
                     //PSS 25-03-2021 Fixed problem with description box issue #13
@@ -7611,7 +7653,6 @@ async function processTransl (original, translatedText, language, record, rowId,
                     //console.debug("we are updating the second line in preview:")
                     if (previewElem != null) {
                         previewElem.innerText = mytranslatedText;
-                        //previewElem.innerText = mytranslatedText;
                         previewElem.value = mytranslatedText;
                     }
                     // the below code is for Russion plural handling
@@ -7679,7 +7720,7 @@ async function processTransl (original, translatedText, language, record, rowId,
                 }
                 else {
                     //populate plural line if  already translated
-                    //console.debug("it is plural!!",plural_line)
+                    console.debug("it is plural!!",plural_line)
                     await check_span_missing(rowId, plural_line);
                     let f = document.querySelector(`#editor-${rowId} div.editor-panel__left div.panel-content`);
                     textareaElem1 = f.querySelector("textarea#translation_" + plural_row + "_1");

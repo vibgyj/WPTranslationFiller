@@ -12,11 +12,8 @@
  * (temporal dead zone), so the reasoning setting was lost / threw. The
  * duplicated strip loop is also removed.
  */
-async function getTransOpenAI(
-    original, language, record, apikeyOpenAI, OpenAIPrompt,
-    preverbs, rowId, transtype, plural_line, formal,
-    locale, convertToLower, editor, counter, OpenAISelect,
-    OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, translator, URL, mycontext, apikeyMeta, MetaSelect
+
+async function getTransOpenAI(original, language, record, apikeyOpenAI, OpenAIPrompt, preverbs, rowId, transtype, plural_line, formal, locale, convertToLower, editor, counter, OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, translator, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect
 ) {
     var show_debug = false;
     var myURL = "";
@@ -40,6 +37,7 @@ async function getTransOpenAI(
     }
     else if (translator == 'OpenAI') {
         originalPreProcessed = await preProcessOriginal(original, preverbs, "OpenAI");
+        console.debug("Original preprocessed:", originalPreProcessed)
     }
     else {
         originalPreProcessed = original
@@ -129,6 +127,7 @@ async function getTransOpenAI(
         return "NOK";
     }
     if (translator == "OpenAI") {
+        console.debug("model:", OpenAISelect) 
         mymodel = OpenAISelect.toLowerCase();
     }
     else if (translator == "meta") {
@@ -137,7 +136,8 @@ async function getTransOpenAI(
   
   // Endpoint selection
     if (translator == 'cerebras') {
-        myURL = URL;
+        myURL = URL; 
+        mymodel = CerebrasSelect.toLowerCase();
         auth = { apiKey: apikeyCerebras, URL: myURL };
     }
     else if (translator == 'meta') {

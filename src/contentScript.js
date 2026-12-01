@@ -66,51 +66,155 @@ var locale = checkLocale();
 var showGlosLine;
 var parrotActive;
 
-function showGlossaryNotice(date, onClose) {
-  const box = document.createElement("div");
-  box.style.cssText = "position:fixed;top:20px;right:20px;z-index:99999;background:#fff3cd;" +
-    "border:1px solid #e0b000;padding:12px 16px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:14px";
-  box.textContent = `De glossary is gewijzigd (${new Date(date).toLocaleString("nl-NL")}). `;
-
-  const btn = document.createElement("button");
-  btn.textContent = "OK";
-  btn.style.marginLeft = "8px";
-  btn.onclick = () => { onClose(); box.remove(); };
-
-  box.appendChild(btn);
-  document.body.appendChild(box);
+function getGlossaryUpdateContainer() {
+    let container = document.getElementById("glossary-update-container");
+    if (!container) {
+        container = document.createElement("div");
+        container.id = "glossary-update-container";
+        container.style.cssText = "position:fixed;top:20px;right:20px;z-index:99999;" +
+            "display:flex;flex-direction:column;gap:8px;align-items:flex-end";
+        document.body.appendChild(container);
+    }
+    return container;
 }
 
-const url = "https://translate.wordpress.org/locale/nl/default/glossary/-export/";
-(async () => {
-  const raw = await checkLocale();
-  console.log("Glossary-check, locale:", raw);
-  if (!raw || raw.toLowerCase() === "en") return;
+function isGlossaryProjectPage() {
+    // Bv. /projects/wp-plugins/akismet/stable/nl/default/
+    return /^\/projects\/.+\/[a-z]{2,3}(-[a-z]+)?\/(default|formal)\/?/i.test(location.pathname);
+}
 
-  const locale = raw.toLowerCase().replace(/_/g, "-"); // nl_be → nl-be
-  const url = `https://translate.wordpress.org/locale/${locale}/default/glossary/-export/`;
-  const key = `glossaryLastModified_${locale}`;
-
-  try {
-    const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-    const lastModified = res.headers.get("last-modified");
-    console.log("status:", res.status, "last-modified:", lastModified);
-    if (!res.ok || !lastModified) return;
-
-    const stored = localStorage.getItem(key);
-
-    if (stored === null) {
-      localStorage.setItem(key, lastModified);
-      console.log("Eerste keer, opgeslagen");
-    } else if (stored !== lastModified) {
-      console.log("Gewijzigd, melding tonen");
-      showGlossaryNotice(lastModified, () => localStorage.setItem(key, lastModified));
-    } else {
-      console.log("Ongewijzigd");
+function getGlossaryUpdateContainer() {
+    let container = document.getElementById("glossary-update-container");
+    if (!container) {
+        container = document.createElement("div");
+        container.id = "glossary-update-container";
+        container.style.cssText = "position:fixed;top:20px;right:20px;z-index:99999;" +
+            "display:flex;flex-direction:column;gap:8px;align-items:flex-end";
+        document.body.appendChild(container);
     }
-  } catch (e) {
-    console.error("Glossary-check mislukt:", e);
-  }
+    return container;
+}
+
+function showGlossaryUpdateNotice(getMessage, date, onClose) {
+    const box = document.createElement("div");
+    box.style.cssText = "background:#fff3cd;border:1px solid #e0b000;padding:12px 16px;" +
+        "border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:14px";
+
+    const formattedDate = new Date(date).toLocaleString("nl-NL");
+    box.textContent = getMessage().replace("%s", formattedDate) + " ";
+
+    const btn = document.createElement("button");
+    btn.textContent = "OK";
+    btn.style.marginLeft = "8px";
+    btn.onclick = () => {
+        onClose();
+        box.remove();
+        const container = document.getElementById("glossary-update-container");
+        if (container && !container.children.length) container.remove();
+    };
+
+    box.appendChild(btn);
+    getGlossaryUpdateContainer().appendChild(box);
+}
+
+function isGlossaryProjectPage() {
+    // Bv. /projects/wp-plugins/akismet/stable/nl/default/
+    return /^\/projects\/.+\/[a-z]{2,3}(-[a-z]+)?\/(default|formal)\/?/i.test(location.pathname);
+}
+
+function waitForGlossaryTranslation(msgid, timeout = 10000, interval = 200) {
+    return new Promise(resolve => {
+        const start = Date.now();
+        const check = () => {
+            const text = __(msgid);
+            if (text !== msgid || Date.now() - start >= timeout) {
+                resolve(text);
+            } else {
+                setTimeout(check, interval);
+            }
+        };
+        check();
+    });
+}
+
+function getGlossaryUpdateContainer() {
+    let container = document.getElementById("glossary-update-container");
+    if (!container) {
+        container = document.createElement("div");
+        container.id = "glossary-update-container";
+        container.style.cssText = "position:fixed;top:20px;right:20px;z-index:99999;" +
+            "display:flex;flex-direction:column;gap:8px;align-items:flex-end";
+        document.body.appendChild(container);
+    }
+    return container;
+}
+
+async function showGlossaryUpdateNotice(msgid, date, onClose) {
+    const message = await waitForGlossaryTranslation(msgid);
+
+    const box = document.createElement("div");
+    box.style.cssText = "background:#fff3cd;border:1px solid #e0b000;padding:12px 16px;" +
+        "border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:14px";
+
+    const formattedDate = new Date(date).toLocaleString("nl-NL");
+    box.textContent = message.replace("%s", formattedDate) + " ";
+
+    const btn = document.createElement("button");
+    btn.textContent = "OK";
+    btn.style.marginLeft = "8px";
+    btn.onclick = () => {
+        onClose();
+        box.remove();
+        const container = document.getElementById("glossary-update-container");
+        if (container && !container.children.length) container.remove();
+    };
+
+    box.appendChild(btn);
+    getGlossaryUpdateContainer().appendChild(box);
+}
+
+async function checkGlossaryUpdate(locale, slug, msgid) {
+    const url = `https://translate.wordpress.org/locale/${locale}/${slug}/glossary/-export/`;
+    const key = `glossaryLastModified_${locale}_${slug}`;
+
+    try {
+        const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+        const lastModified = res.headers.get("last-modified");
+        console.log(`[${slug}] status:`, res.status, "last-modified:", lastModified);
+        if (!res.ok || !lastModified) return; // bv. geen formal glossary voor deze locale
+
+        const stored = localStorage.getItem(key);
+
+        if (stored === null) {
+            localStorage.setItem(key, lastModified);
+            console.log(`[${slug}] Eerste keer, opgeslagen`);
+        } else if (stored !== lastModified) {
+            console.log(`[${slug}] Gewijzigd, melding tonen`);
+            await showGlossaryUpdateNotice(msgid, lastModified, () => localStorage.setItem(key, lastModified));
+        } else {
+            console.log(`[${slug}] Ongewijzigd`);
+        }
+    } catch (e) {
+        console.error(`[${slug}] Glossary-check mislukt:`, e);
+    }
+}
+
+(async () => {
+    if (!isGlossaryProjectPage()) {
+        console.log("Glossary-check overgeslagen: geen projectpagina");
+        return;
+    }
+
+    const raw = await checkLocale();
+    console.log("Glossary-check, locale:", raw);
+    if (!raw || raw.toLowerCase() === "en") return;
+
+    const locale = raw.toLowerCase().replace(/_/g, "-"); // nl_be → nl-be
+
+    await Promise.all([
+        checkGlossaryUpdate(locale, "default", "The default glossary has been changed (%s)."),
+        checkGlossaryUpdate(locale, "formal", "The formal glossary has been changed (%s)."),
+    ]);
 })();
 removeLegacyGlossaryStorage()
 function savePage() {
@@ -1391,6 +1495,7 @@ function translatePageClicked(event) {
                     const currentLocale = checkLocale().toUpperCase();   // of de locale-var die hier al bestaat
                     const postTranslationReplace = getReplaceForLocale(data.postTranslationReplace, currentLocale);
                     const preTranslationReplace  = getReplaceForLocale(data.preTranslationReplace,  currentLocale);
+                    
                     translatePage(data.apikey, data.apikeyCerebras, data.apikeyDeepl, data.apikeyMicrosoft, data.apikeyKimi, data.apikeyOpenAI, data.apikeyMistral, data.apikeyClaude, data.apikeyDeepSeek, data.apikeyTranslateio, data.apikeyNLP, data.OpenAIPrompt, data.transsel, data.destlang, postTranslationReplace, preTranslationReplace, formal, data.convertToLower, data.DeeplFree, data.OpenAISelect, data.MistralSelect, openAIWait, OpenAItemp, data.spellCheckIgnore, deeplGlossary, data.OpenAITone, data.DeepLWait, data.OpenAiGloss, data.ClaudePrompt, data.ClaudSelect, data.apikeyOllama, data.LocalOllama, data.ollamaModel, data.ollamaPrompt, data.apikeyLingvanex, data.apikeyGemini, data.GeminiSelect, data.GeminiPrompt, data.LMStudioWait, data.apikeyOpenRouter, data.OpenRouterSelect, data.apikeygroq, data.groqSelect, data.groqBatchSize, data.KimiSelect, data.CerebrasSelect, data.apikeylara_accessKeyId,data.lara_accessKeySecretw, data.apikeyMeta, data.MetaSelect);
                 } else { messageBox("error", "You need to set the translator API"); }
             } else { messageBox("error", "You need to set the parameter for Destination language"); }

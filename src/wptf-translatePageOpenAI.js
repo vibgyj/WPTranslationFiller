@@ -135,24 +135,7 @@ async function callOpenAIWithRetry(messages, auth, mymodel, temp, translator, ma
 /****************************************************
  * MAIN
  ****************************************************/
-async function translatePageOpenAI(
-    apikeyOpenAI,
-    OpenAIPrompt,
-    translator,
-    destlang,
-    preTranslationReplace,
-    postTranslationReplace,
-    formal,
-    convertToLower,
-    OpenAISelect,
-    OpenAItemp,
-    spellCheckIgnore,
-    OpenAITone,
-    openAiGloss,
-    URL,
-    openaiBatchSize = 10,
-    apikeyMeta,
-    MetaSelect
+async function translatePageOpenAI(apikeyOpenAI,OpenAIPrompt,translator,destlang,preTranslationReplace,postTranslationReplace,formal,convertToLower,OpenAISelect,OpenAItemp,spellCheckIgnore,OpenAITone,openAiGloss,URL,openaiBatchSize = 10,apikeyMeta,MetaSelect, apikeyCerebras, CerebrasSelect
 ) {
     //console.debug("Glossary:", openAiGloss) 
     //console.info("[" + translator + "] translatePageOpenAI version " + OPENAI_TRANSLATE_VERSION);
@@ -163,7 +146,7 @@ async function translatePageOpenAI(
     // Only OpenAI / Cerebras are handled by this transport
     const supported = ['OpenAI', 'cerebras', 'meta'];
     if (!supported.includes(translator)) {
-        console.error("Unknown translator:", translator);
+        //console.error("Unknown translator:", translator);
         messageBox("error", "Unknown translator: " + translator);
         return "NOK";
     }
@@ -176,7 +159,7 @@ async function translatePageOpenAI(
         }
     }
     else if (translator == 'meta') {
-        // console.debug("model for meta:", MetaSelect); 
+        
         mymodel = String(MetaSelect || "").toLowerCase();
         // Endpoint + auth (Meta uses the passed-in URL, OpenAI is fixed)
         myURL = (translator === 'meta') ? URL : 'https://api.openai.com/v1/chat/completions';
@@ -186,7 +169,8 @@ async function translatePageOpenAI(
         }
     }
     else if (translator == 'cerebras') {
-        mymodel = String(cerebrasSelect || "").toLowerCase();
+        mymodel = String(CerebrasSelect || "").toLowerCase();
+        
         // Endpoint + auth (Cerebras uses the passed-in URL, OpenAI is fixed)
         myURL = (translator === 'cerebras') ? URL : 'https://api.openai.com/v1/chat/completions';
         if (!mymodel || mymodel === 'undefined') {
@@ -202,10 +186,13 @@ async function translatePageOpenAI(
     else if (translator == 'meta') {
         auth = { apiKey: apikeyMeta, URL: myURL };
     }
+    else if (translator == 'cerebras') {
+        auth = { apiKey: apikeyCerebras, URL: myURL };
+    }
     else {
         auth = { apiKey: apikeyOpenAI, URL: myURL };
     }
-    // console.debug("[" + translator + "] auth:", auth)
+    
     // Preprocessing mode tag — kept as "groq" to match the proven
     // single-line getTransOpenAI behaviour (preProcessOriginal branches
     // on this; "groq" is what the single-line path uses).
@@ -537,7 +524,7 @@ async function translatePageOpenAI(
                 { role: "user", content: [{ type: "text", text: JSON.stringify(promptItems) }] }];
         }
         else {
-            console.debug("I am not Meta:", translator)
+            //console.debug("I am not Meta:", translator)
             messages = [{ role: "user", content: userPrompt }];
             }
         //console.debug("prompt:",userPrompt)
@@ -580,7 +567,7 @@ async function translatePageOpenAI(
             }
 
             if (attempt < maxParseRetries) {
-                console.debug("we are retrying or single")
+               // console.debug("we are retrying or single")
                 messages.push({ role: "assistant", content: rawContent });
                 messages.push({
                     role: "user",

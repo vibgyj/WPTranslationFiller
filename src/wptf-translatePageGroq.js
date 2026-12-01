@@ -760,11 +760,9 @@ async function translatePageGroq(
         if (item.pluralForms) {
             for (let fi = 0; fi < item.pluralForms.length; fi++) {
                 const form = item.pluralForms[fi];
-                const preprocessed = await preProcessOriginal(form.original, replacePreVerb, "groq");
-                const finalText = await postProcessTranslation(
-                    form.original, form.translation, replaceVerb,
-                    preprocessed, "groq", convertToLower, spellCheckIgnore, locale
-                );
+                //const preprocessed = await preProcessOriginal(form.original, replacePreVerb, "groq");
+                                            
+                const finalText = await postProcessTranslation(form.original, form.translation, replaceVerb, preprocessed, "groq", convertToLower, spellCheckIgnore, locale,"", mycontext = "");
                 await processTransl(
                     form.original, finalText, destlang, item.record,
                     item.id, "plural", String(form.line),
@@ -918,6 +916,7 @@ async function translatePageGroq(
                     preProcessOriginal(item.original, replacePreVerb, "groq"),
                     pruneGlossary(openAiGloss, item.original, null)
                 ]);
+                //console.debug("Preprocessed:",preprocessed)
                 return {
                     id: item.id, line: item.line,
                     text: item.original, preprocessed,
@@ -1050,11 +1049,8 @@ async function translatePageGroq(
 
                 let translation = enforceGlossary(res.tr, item.glossary);
                 
-                const finalText = await postProcessTranslation(
-                    item.original, translation, replaceVerb,
-                    item.original, "groq", convertToLower, spellCheckIgnore, locale
-                );
-
+                const finalText = postProcessTranslation(item.original, translation, replaceVerb,item.original, "groq", convertToLower, spellCheckIgnore, locale);
+                //console.debug("Final translation for id=" + item.id + " line=" + item.line + ":", finalText)
                 await processTransl(
                     item.original, finalText, destlang,
                     group.record, group.id, group.type,

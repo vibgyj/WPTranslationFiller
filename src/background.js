@@ -1056,7 +1056,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 ? await resp.json()
                 : await resp.text();
 
-          //  console.debug("data:", data);
+            //console.debug("data:", data);
             sendResponse({
                 ok: true,
                 rateLimit: rateLimitHeaders,

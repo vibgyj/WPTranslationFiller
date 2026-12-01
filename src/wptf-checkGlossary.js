@@ -22,7 +22,15 @@
  *                                  opens and save it -> ONE action.
  *          - "Bulk reject: prepare"  : same, but does NOT save; you check the note
  *                                  and click save yourself.
+ *          - "Reject without comment": reject the selected rows in one bulk
+ *                                  action, WITHOUT note and without the
+ *                                  feedback dialog.
  *          - "Cancel" / Esc      : change nothing.
+ *
+ *   PAGE BUTTON "Reject without comment" — added next to the bulk toolbar as
+ *     soon as this file is pasted. Tick rows in the table yourself, click it,
+ *     confirm: the ticked rows are rejected without comment and the page
+ *     reloads. DryRun does NOT apply to this button; the confirmation does.
  *
  *   DRY RUN — no questions; scan and show the list (only "Copy note" / "Close").
  *
@@ -71,6 +79,12 @@ const LOCALES = {
         stemSlack: 2,      // how many trailing chars an inflection may differ by
     },
 };
+
+// The addon's translator __() only exists inside the addon. Pasted into the
+// plain browser console it is missing, so fall back to the English text.
+if (typeof __ !== 'function') {
+    globalThis.__ = (text) => text;
+}
 
 // UI text goes through the addon's translator when it is available.
 // Fill numbered placeholders after translating: qaSprintf('%1$s of %2$s', a, b).
@@ -158,6 +172,12 @@ async function glossaryQaSweep(options = {}) {
         return report;
     }
 
+    if (decision.action === 'bulk-reject-no-comment') {
+        window.glossaryQaLastNote = '';
+        await rejectWithoutComment(chosen.map((f) => f.row), cfg, byId);
+        return report;
+    }
+
     await bulkChangesRequested(chosen, decision.note, decision.action === 'bulk-send', cfg, byId);
     return report;
 }
@@ -233,6 +253,8 @@ function buildConfig(options) {
         glossaryCheckboxSelector: 'input[name="feedback_reason"][value="glossary"]',
         standardTextSelector: 'textarea[name="feedback_comment"]',
         translatorSelector: 'a[href*="profiles.wordpress.org"]',
+        // Label of the Meta field that holds the translator (UI language may vary).
+        translatedByLabel: /^\s*(translated by|vertaald door|übersetzt von|traduit par|traducido por)\s*:?\s*$/i,
         rejectSelector: 'button.reject',
         changesRequestedSelector: 'button.changesrequested',
         editSelector: 'a.action.edit',
@@ -255,6 +277,7 @@ function buildConfig(options) {
         bulkSaveLabel: /save|opslaan|submit|reject|afwijzen|send|verstuur|verzend|bevestig|confirm|ok\b/i,
         bulkCancelLabel: /cancel|annuleer|annuleren|close|sluit|sluiten|^\s*[×x✕]\s*$/i,
         bulkPreferBottom: true,   // use the toolbar under the table when there are two
+        bulkRowIdsName: 'bulk[row-ids]',  // hidden field GlotPress posts the row ids in
 
         // --- behaviour -------------------------------------------------------
         action: 'changesrequested',
@@ -277,8 +300,8 @@ function buildConfig(options) {
         logHighlight: false,
         highlightStep: 250,
         actionDelay: 2000,
-        saveTimeout: 180000,
-        bulkDialogTimeout: 60000, // ms to wait for the WordPress reject dialog after Apply      // ms to keep the spinner up while the bulk save runs
+        saveTimeout: 180000,      // ms to keep the spinner up while the bulk save runs
+        bulkDialogTimeout: 60000, // ms to wait for the WordPress reject dialog after Apply
         ...options,
     };
 }
@@ -480,6 +503,7 @@ function showReviewModal(findings, scanned, cfg) {
             button(__('Close'), 'primary', () => finish('close'));
         } else {
             button(__('Cancel'), 'secondary', () => finish('cancel'));
+            actionButtons.push(button(__('Reject without comment'), 'danger', () => finish('bulk-reject-no-comment')));
             actionButtons.push(button(__('Bulk reject: prepare, I save myself'), 'secondary', () => finish('bulk-prepare')));
             actionButtons.push(button(__('Bulk reject: save now'), 'primary', () => finish('bulk-send')));
         }
@@ -596,7 +620,7 @@ async function bulkRun(items, noteText, autoSubmit, cfg, byId, spinner) {
 
     // 3. Click "Apply" — that opens the feedback text box.
     const apply = [...form.querySelectorAll(cfg.bulkApplySelector)]
-        .find((b) => b !== select && cfg.bulkApplyLabel.test(b.value || b.textContent || ''));
+        .find((b) => b !== select && !isOwnButton(b) && cfg.bulkApplyLabel.test(b.value || b.textContent || ''));
     if (!apply) {
         setStatus('bulk-apply-missing');
         return Object.assign(['warning', __('Rows ticked and "Reject" chosen, but the Apply button was not found. Click Apply yourself; the note is on your clipboard.')], { focus: form });
@@ -630,6 +654,7 @@ async function bulkRun(items, noteText, autoSubmit, cfg, byId, spinner) {
     //    the textarea, so walk up from the textarea until a matching visible
     //    button turns up (never the Apply button, never inside a row editor).
     const isSave = (b) => b !== apply
+        && !isOwnButton(b)
         && b.getClientRects().length > 0
         && !b.closest('tr.editor, .editor')
         && !b.disabled
@@ -638,7 +663,7 @@ async function bulkRun(items, noteText, autoSubmit, cfg, byId, spinner) {
     // The nearest group of visible buttons around the text box.
     const nearButtons = () => findUpwards(comment, (scope) => {
         const list = [...scope.querySelectorAll('button, input[type="submit"], input[type="button"], a.button')]
-            .filter((b) => b.getClientRects().length > 0 && b !== apply && !b.closest('tr.editor, .editor'));
+            .filter((b) => b.getClientRects().length > 0 && b !== apply && !isOwnButton(b) && !b.closest('tr.editor, .editor'));
         return list.length ? list : null;
     }) || [];
     // One poll that tries both: a button with a known label, or — fallback —
@@ -689,6 +714,65 @@ async function bulkRun(items, noteText, autoSubmit, cfg, byId, spinner) {
         : __('Everything is ready: check the ticked rows and the note, then click save yourself.')], { focus: comment });
 }
 
+// =============================================================================
+// PHASE 2d — REJECT WITHOUT COMMENT
+// Ticks the given rows, sets the bulk action to "Reject" and posts the bulk form
+// directly. The native submit skips the page's submit handlers, so the feedback
+// dialog never opens and no comment is sent. GlotPress normally fills the row
+// ids in one of those handlers, so we fill them ourselves. The page reloads.
+// =============================================================================
+async function rejectWithoutComment(rows, cfg, byId) {
+    const setStatus = (status) => {
+        if (!byId) return;
+        rows.forEach((r) => { const e = byId.get(r.id); if (e) e.status = status; });
+    };
+    const ids = rows.map(rowKey).filter(Boolean);
+    if (ids.length === 0) {
+        notify('info', __('No rows selected, nothing was changed'));
+        return false;
+    }
+
+    const form = pickBulkForm(cfg);
+    const select = form && form.querySelector(cfg.bulkActionSelector);
+    const option = select && ([...select.options].find((o) => cfg.bulkActionValues.includes(o.value))
+        || [...select.options].find((o) => cfg.bulkActionLabel.test(o.textContent)));
+    if (!option) {
+        setStatus('bulk-option-missing');
+        notify('warning', __('The bulk "Reject" option was not found, nothing was changed.'));
+        return false;
+    }
+
+    // Tick exactly these rows in the table, so what you see matches what is sent.
+    document.querySelectorAll(`tr.preview ${cfg.rowCheckboxSelector}`)
+        .forEach((cb) => { if (cb.checked) cb.click(); });
+    rows.forEach((r) => {
+        const cb = r.querySelector(cfg.rowCheckboxSelector);
+        if (cb && !cb.checked) cb.click();
+    });
+
+    select.value = option.value;
+
+    let field = form.querySelector(`[name="${cfg.bulkRowIdsName}"]`);
+    if (!field) {
+        field = document.createElement('input');
+        field.type = 'hidden';
+        field.name = cfg.bulkRowIdsName;
+        form.appendChild(field);
+    }
+    field.value = ids.join(',');
+
+    if (cfg.logActions) console.log('[glossaryQA] BULK REJECT WITHOUT COMMENT', ids);
+    setStatus('bulk-rejected-no-comment');
+    startSpinner(qaSprintf(__('Rejecting %s row(s) without comment, please wait…'), ids.length));
+    HTMLFormElement.prototype.submit.call(form);   // the page reloads; that ends the script
+    return true;
+}
+
+// GlotPress row id ("33706261-158682287") as the bulk form expects it.
+function rowKey(row) {
+    return row.getAttribute('row') || (row.id || '').replace(/^preview-/, '');
+}
+
 // Show a waiting spinner. Uses the addon's spinner when available, otherwise a
 // small overlay of our own. Returns { stop() }.
 function startSpinner(message) {
@@ -715,6 +799,14 @@ function startSpinner(message) {
     ov.appendChild(box);
     document.body.appendChild(ov);
     return { update: (msg) => { label.textContent = msg; }, stop: () => ov.remove() };
+}
+
+// Buttons this script adds itself ("Reject without comment"). They must never
+// be mistaken for GlotPress's Apply or the dialog's save button: that clicked
+// our own button during "Bulk reject: save now" and hung behind the spinner.
+var OWN_BUTTON_CLASS = 'gqa-reject-no-comment';
+function isOwnButton(b) {
+    return !!(b && b.closest && b.closest('.' + OWN_BUTTON_CLASS));
 }
 
 // Visible text of a button-like element (value for <input>, text otherwise).
@@ -848,15 +940,15 @@ function formatMissingLine(m) {
 }
 
 // "@handle" — a wordpress.org mention, so the translator gets a mail even
-// without opt-in. Falls back to "@Display Name" if no handle could be read.
-function mention(handle, name) {
-    if (handle) return `@${handle}`;
-    return name ? `@${name}` : '';
+// without opt-in. Only a real handle is mentioned: "@Display Name" could match
+// someone else's username and mail the wrong person, so no handle = no mention.
+function mention(handle) {
+    return handle ? `@${handle}` : '';
 }
 
 // Note for a single row (per-row mode).
 function formatRowMessage(missing, handle, name, cfg) {
-    const who = mention(handle, name);
+    const who = mention(handle);
     const greeting = who ? [qaSprintf(__('Hi %s,'), who)] : [];
     return [...greeting, cfg.warningText, ...missing.map(formatMissingLine)].join('\n');
 }
@@ -868,7 +960,7 @@ function formatBulkMessage(items, cfg) {
     if (!items.length) return '';
     const groups = new Map();
     for (const it of items) {
-        const k = mention(it.handle, it.translator);   // "@handle" (or '' if unknown)
+        const k = mention(it.handle);   // "@handle" (or '' if unknown)
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(it);
     }
@@ -1087,12 +1179,30 @@ async function loadIgnoreList() {
     }
 }
 
+// The profile link of the person who made THIS translation. Only the link in
+// the "Translated by:" field of the Meta panel counts. The editor also holds
+// profile links of other people (Other locales, History, Discussion, approver),
+// and taking the first link on the editor mentioned the wrong person — e.g. the
+// en-GB translator instead of the nl one. No "Translated by" -> null, so nobody
+// gets mentioned rather than the wrong person.
+function translatorLink(editor, cfg) {
+    for (const dt of editor.querySelectorAll('dt')) {
+        if (!cfg.translatedByLabel.test(dt.textContent || '')) continue;
+        const dd = dt.nextElementSibling;
+        if (!dd || dd.tagName !== 'DD') continue;
+        const link = dd.querySelector(cfg.translatorSelector);
+        if (link) return link;
+    }
+    if (cfg.logActions) console.warn('[glossaryQA] no "Translated by" field found in', editor.id);
+    return null;
+}
+
 // The translator's wordpress.org username (handle), used for the @-mention.
 // Taken from the profile URL (profiles.wordpress.org/<handle>/), or else from
 // the "(handle)" part of the link text. Returns '' if neither is found.
 function translatorHandle(editor, cfg) {
     try {
-        const link = editor.querySelector(cfg.translatorSelector);
+        const link = translatorLink(editor, cfg);
         if (!link) return '';
         const fromUrl = (link.getAttribute('href') || '').match(/profiles\.wordpress\.org\/([^\/?#\s]+)/i);
         if (fromUrl) return decodeURIComponent(fromUrl[1]);
@@ -1105,7 +1215,7 @@ function translatorHandle(editor, cfg) {
 
 function translatorName(editor, cfg) {
     try {
-        const link = editor.querySelector(cfg.translatorSelector);
+        const link = translatorLink(editor, cfg);
         if (!link) return '';
         return (link.textContent || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
     } catch (e) {
@@ -1177,4 +1287,64 @@ async function waitForEl(getter, timeout = 3000, step = 150) {
         await wait(step);
     }
     try { return getter() || null; } catch (e) { return null; }
+}
+// =============================================================================
+// PAGE BUTTON — "Reject without comment"
+// Installed next to the bulk toolbar(s) as soon as this file is pasted. Pasting
+// the file again replaces the buttons instead of adding more.
+// =============================================================================
+function installRejectWithoutCommentButton(options = {}) {
+    const cfg = buildConfig(options);
+    const BTN_CLASS = OWN_BUTTON_CLASS;
+    document.querySelectorAll(`.${BTN_CLASS}`).forEach((b) => b.remove());
+
+    const forms = [...document.querySelectorAll(cfg.bulkFormSelector)]
+        .filter((f) => !f.closest('tr.editor, .editor'));
+    if (forms.length === 0) {
+        console.warn('[glossaryQA] Bulk toolbar not found: "Reject without comment" button not added.');
+        return;
+    }
+
+    const label = __('Reject without comment');
+    for (const form of forms) {
+        const btn = document.createElement('button');
+        btn.type = 'button';               // never triggers the form's own submit
+        btn.className = `button ${BTN_CLASS}`;
+        btn.textContent = label;
+        btn.style.marginLeft = '8px';
+
+        btn.addEventListener('click', async () => {
+            const rows = [...document.querySelectorAll('tr.preview')].filter((r) => {
+                const cb = r.querySelector(cfg.rowCheckboxSelector);
+                return cb && cb.checked;
+            });
+            if (rows.length === 0) {
+                notify('info', __('No rows selected, nothing was changed'));
+                return;
+            }
+            // No DryRun here: DryRun belongs to the glossary sweep and is true by
+            // default, which made this button only list rows. The confirmation
+            // below is the safety step; after "Reject" it really rejects.
+            const ok = await askChoice(
+                __('Reject without comment'),
+                qaSprintf(__('Reject %s selected row(s) without comment?'), rows.length),
+                __('Reject'), __('Cancel'));
+            if (ok !== true) return;
+            await rejectWithoutComment(rows, cfg);
+        });
+
+        const apply = [...form.querySelectorAll(cfg.bulkApplySelector)]
+            .find((b) => cfg.bulkApplyLabel.test(buttonLabel(b)));
+        if (apply) apply.insertAdjacentElement('afterend', btn);
+        else form.appendChild(btn);
+    }
+}
+
+try {
+    // Alleen op projectpagina's met vertalingen
+    if (location.pathname.startsWith("/projects/")) {
+        installRejectWithoutCommentButton();
+    }
+} catch (e) {
+    console.warn('[glossaryQA] "Reject without comment" button not added:', e && e.message);
 }

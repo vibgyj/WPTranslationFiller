@@ -72,7 +72,8 @@ async function translateText(
                 }
 
                 // Handle 429 (rate limit) with retry/backoff
-                if (translated && translated.error && translated.error.includes("429")) {
+                //console.debug("error:", translated.error, translated.error.includes("404"))
+                if (translated && translated.error && translated.error.includes("429" && !translated.error.includes("404"))) {
                     attempt++;
                     if (attempt <= maxRetries) {
                         console.warn(`DeepL 429 rate limit - retry ${attempt}/${maxRetries} in ${delay}ms`);
@@ -103,7 +104,7 @@ async function translateText(
                         case error.startsWith("HTTP 404:"):
                             errorstate = "Page not found<br>Please check your DeepL glossary or load a new glossary";
                             messageBox("warning", errorstate);
-                            break;
+                            return;
                         case error.startsWith("HTTP 456:"):
                             errorstate = "456 Quota exceeded.<br>The character limit has been reached";
                             messageBox("warning", "You have exceeded your quota! Please wait or purchase a new licence");
@@ -214,7 +215,7 @@ async function processData(data, original, record, row, originalPreProcessed, re
 
             //console.debug("translated in DeepL:", translatedText);
 
-            await processTransl(
+           await processTransl(
                 original,
                 translatedText,
                 language,
@@ -225,7 +226,7 @@ async function processData(data, original, record, row, originalPreProcessed, re
                 locale,
                 convertToLower,
                 deepLcurrent
-            );
+           );
         }
 
         return "OK";

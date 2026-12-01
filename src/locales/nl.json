@@ -156,5 +156,12 @@
   "Glossary check: problems found": "Glossary check: problemen gevonden",
   "%1$s of %2$s checked rows have missing glossary terms — %3$s selected": "%1$s van %2$s gecontroleerde rijen hebben ontbrekende glossary termen — %3$s geselecteerd",
   "Note for the bulk request (you can edit it)": "Opmerking voor de bulk aanvraag (je kan het bewerken)",
-  "Regenerate": "Regenereren"
+  "Regenerate": "Regenereren",
+  "Reject without comment": "Afwijzen zonder commentaar",
+  "Reject %s selected row(s) without comment?": "Afwijzen %s geselecteerde rij(en) zonder commentaar?",
+  "Rejecting %s row(s) without comment, please wait…": "%s rij(en) worden afgewezen zonder commentaar, even geduld…",
+  "DRY RUN: %s row(s) would be rejected without comment (see console)": "DRY RUN: %s rij(en) zouden worden afgewezen zonder commentaar (zie console)",
+  "The bulk “Reject” option was not found, nothing was changed.": "De bulkoptie “Afwijzen” is niet gevonden, er is niets gewijzigd.",
+  "The default glossary has been changed (%s).": "De standaard glossary is gewijzigd (%s).",
+  "The formal glossary has been changed (%s).": "De formele glossary is gewijzigd (%s)."
 }
