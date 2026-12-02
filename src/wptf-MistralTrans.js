@@ -169,7 +169,19 @@ async function getMistralTrans(
                else {
                    return `Error 401`;
                }
-           }
+            }
+            else if (statusCode == '402') {
+                if (editor) {
+                    messageBox(
+                        "warning",
+                        `Request failed with status ${statusCode}. ${result.error}`
+                    );
+                    return 'Error 402'
+                }
+                else {
+                    return `Error 401`;
+                }
+            }
            else if (statusCode == '403') {
                if (editor) {
                    messageBox(

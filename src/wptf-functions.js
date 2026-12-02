@@ -46,7 +46,6 @@ function hasInnerCapital(word) {
 }
 
 async function stripWrappingQuotes(output, source) {
-   // console.debug("stripWrappingQuotes called with output:", output, "source:", source);
   const t = output.trim();
   if (t.length < 2) return t;
 
@@ -62,7 +61,6 @@ async function stripWrappingQuotes(output, source) {
     s.length >= 2 && s[0] === first && s[s.length - 1] === first;
 
   if (sourceWrapped) return t;
-    //console.debug("Stripping wrapping quotes from output:", t.slice(1, -1));
     return t.slice(1, -1);
 }
 function buildWordRegex(searchWord) {
@@ -316,9 +314,7 @@ function adjustLayoutScreen() {
         var myScreenWidth;
         myScreenWidth = result.WPTFscreenWidth;
         var screenWidth = window.innerWidth;
-        //console.debug("screenWidth:", screenWidth)
         var gpContentElement = document.querySelector('.gp-content');
-        //console.debug("found setting:",myScreenWidth)
         // Perform actions based on the stored value
         if (myScreenWidth === null) {
             // set the deafault value
@@ -376,15 +372,12 @@ function createProgressBar() {
     const progress = document.createElement('div');
     progress.className = 'indeterminate-progress-bar__progress';
     outer.appendChild(progress);
-
-    //console.debug("Created progress bar:", outer);
     return outer;   // ← this line
 }
 function checkLocale() {
     // 30-11-2022 PSS If the stats button is used within a project then the locale is not determined properly #261
     const localeString = window.location.href;
     let local = localeString.split("/");
-    //console.debug("length locale:",local.length,local)
     if (local.length == 8) {
         locale = local[4];
     }
@@ -392,7 +385,6 @@ function checkLocale() {
         // if we are not within the tanslation table, the locale is at a different position
         if (local.includes("locale")) {
             locale = local[4];
-            //console.debug("we found 4")
         }
         else {
             locale = local[6];
@@ -415,7 +407,6 @@ function checkLocale() {
         }
     }
     else {
-       // console.debug("Locale string:", localeString)
         locale = "en-gb";
     }
     return locale;
@@ -511,9 +502,7 @@ function startToggleListener() {
     document.addEventListener('keydown', function(event) {
         if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 's') {
             Rearrange_Sentences = !Rearrange_Sentences;
-           // console.log("Rearrange_Sentences is now:", Rearrange_Sentences);
             toastbox("info", `Rearrange sentences is now: ${Rearrange_Sentences}`, "3500");
-
             updatePanelCheckmarks();
             event.preventDefault();
         }
@@ -551,19 +540,14 @@ function addCheckmarkClickListener() {
     document.addEventListener('click', function(event) {
     const checkmark = event.target.closest('.panel-header .checkmark');
     if (!checkmark) return;
-
-    Rearrange_Sentences = !Rearrange_Sentences;
-
-   // console.log("Rearrange_Sentences toggled:", Rearrange_Sentences);
-
-    updatePanelCheckmarks();
+       Rearrange_Sentences = !Rearrange_Sentences;
+       updatePanelCheckmarks();
    });
 }
 
 function getRowIdFromTarget(target) {
     const editorElement = target.closest('[id^="editor-"]');
     if (!editorElement) return null;
-
     return editorElement.id.replace('editor-', '');
 }
 
@@ -595,8 +579,6 @@ async function isLibreTranslateRunning({
     }
 }
 
-
-
 async function checkModelAndContinue(modelName) {
     try {
         const isLoaded = await new Promise((resolve, reject) => {
@@ -624,9 +606,7 @@ async function checkModelAndContinue(modelName) {
 
         return true; // 🔹 resultaat teruggeven
     } catch (err) {
-       // console.debug("Fout bij check:", err.message);
          messageBox("error", __(`The model: "${modelName}" is not loaded.<br>Or server is not running<br>Please load the model first`));
-       // alert("Er is een fout opgetreden bij het controleren van het model.");
         return false; // fout signaleren
     }
 }
@@ -721,7 +701,6 @@ function restorePlaceholders(translatedText, placeholderMap) {
 
         translatedText = translatedText.replace(safeRegex, originalValue);
     }
-
     return translatedText;
 }
 
@@ -851,7 +830,6 @@ function normalizeExtraNewlines(originalText, translatedText) {
     // 3️⃣ Verwijder eventuele trailing punt + alle trailing newlines
     translatedText = translatedText.replace(/[.]\n*$/s, "");
     translatedText = translatedText.replace(/\n+$/s, ""); // verwijder alles achteraan
-
     return translatedText;
 }
 
@@ -924,16 +902,13 @@ function convertArrowGlossaryToArray(glossaryString) {
             if (key) result.push([key, value]);
         }
     }
-
     return result;
 }
 
 
 
 function applyOpenAiGlossary(text, Gloss) {
-    //console.debug("Applying glossary:", text);
-    //console.debug("Glossary:", Gloss);
-    if (!text || !Gloss) return text;
+   if (!text || !Gloss) return text;
 
     // Zet HTML-entiteiten (zoals &#235;) om naar gewone tekens (ë)
     const decoder = document.createElement("textarea");
@@ -1087,11 +1062,6 @@ function moveDutchVerbToEndWithCase(translated, glossary) {
     return translated;
 }
 
-
-
-
-
-
 function showTranslationSpinner(text = "Translating…") {
     if (document.getElementById("wpft-translation-spinner")) return;
 
@@ -1232,7 +1202,6 @@ function CheckUrl(translated, searchword) {
 function estimateMaxTokens(text) {
     const extraBuffer = 300; // safety buffer for full response
     const estimated = Math.ceil(text.length / 4) + extraBuffer; // 1 token ≈ 4 chars
-   //console.debug("In function estimateMaxTokens - estimated tokens:", estimated)
     return Math.max(estimated, 300); // minimum 200 to
 }
 
@@ -1267,7 +1236,6 @@ function insertAlstublieftIfPlease(original, dutch) {
 
 // v4 - strip brackets from English words so "(You" matches "You"
 function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, formal = false) {
-    //console.debug("Starting replaceVerbInTranslation with:", { english, dutch, replaceVerbs, debug, formal });
     const markerBase = "__REPLACE_";
     let markerIndex = 0;
 
@@ -1495,7 +1463,6 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
         } else {
             const politeEnglish = politeEntry[0].trim();
             const politeTarget = politeEntry[1].trim();
-
             const finalEngSentences = engSentences;
             const finalDutchSentences = [...finalResult.matchAll(sentenceSplitRegex)]
                 .filter(m => m[1].trim() || m[2].trim())
@@ -1539,8 +1506,6 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
         console.debug("\n=== FINAL RESULT ===");
         console.debug(finalResult);
     }
-
-    //console.debug("Finished replaceVerbInTranslation:", finalResult);
     return finalResult;
 }
 function preparePlaceholdersForTranslation(input, replaceVerbs) {
@@ -1639,10 +1604,6 @@ function oldcountOccurrences(text, term) {
     // Handle contractions and count occurrences correctly
     const pattern = new RegExp(`(?:\\b|')${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi');
     const matches = text.match(pattern);
-
-    // Debugging output
-    // console.debug(`Searching for term: "${term}", found ${matches ? matches.length : 0} occurrences in text: "${text}"`);
-
     return (matches || []).length;
 }
 
@@ -1737,7 +1698,6 @@ function findArrayLine(allrows, original, transtype, plural_line) {
     var res = 'notFound';
     var trans = " ";
     var result;
-    //console.debug("transtype: ", transtype,original,plural_line)
     if (transtype === "single") {
         myorg = "msgid " + '"' + original + '"';
     }
@@ -1747,11 +1707,8 @@ function findArrayLine(allrows, original, transtype, plural_line) {
     if (transtype === "plural" && plural_line == 2) {
         myorg = "msgid_plural " + '"' + original + '"';
     }
-    //console.debug("in findArray orginal: ",original,myorg)
 
     result = allrows.indexOf(myorg);
-    // console.debug("Did we find: ",myorg+" ",result)
-    //console.debug("found:", result)
     if (transtype == "single") {
         if (result != -1) {
             trans = allrows.find((el, idx) => typeof el === "string" && idx === result + 1);
@@ -1763,9 +1720,7 @@ function findArrayLine(allrows, original, transtype, plural_line) {
             res = 'notFound';
         }
     }
-    //console.debug("transtype = plural and plural_line =1:", result)
     if (transtype == "plural" && plural_line == 1) {
-        // console.debug("transtype = plural and plural_line =1:",result)
         if (result != -1) {
             trans = allrows.find((el, idx) => typeof el === "string" && idx === result + 2);
             if (trans != -1) {
@@ -1787,7 +1742,6 @@ function findArrayLine(allrows, original, transtype, plural_line) {
             if (trans != -1) {
                 res = trans.replace("msgstr[1] ", "");
                 res = res.slice(1, -1);
-                //console.debug("second line of plural:", res);
             }
             else {
                 res = "notFound";
@@ -1797,10 +1751,8 @@ function findArrayLine(allrows, original, transtype, plural_line) {
             res = 'notFound';
         }
     }
-
     return res;
 }
-
 
 function addtoClipBoardClicked(event) {
     // This function copies the original to the clipboard
@@ -1838,7 +1790,6 @@ async function copyToClipBoard(detailRow) {
         );
     } catch (err) {
         console.error("Clipboard write failed:", err);
-
         toastbox(
             "error",
             "Clipboard blocked by browser or policy",
@@ -1870,15 +1821,12 @@ function addCheckBox() {
 
                 y.outerHTML = "<th class= 'thCheckBox' display:'table-cell'>Bulk</th>";
                 var blkButton = document.querySelector("th.thCheckBox");
-                //console.debug("bulk:", blkButton)
                 // if (blkButton == null) {
                 if (typeof blkButton != null) {
                     blkButton.appendChild(BulkButton);
                 }
                 //}
                 for (let e of document.querySelectorAll("tr.preview")) {
-                    //let mycheckBox = e.querySelector("td input");
-                    //console.debug("mycheckbox:", mycheckBox)
                     var x = e.insertCell(0);
                     x.className = "myCheckBox";
                 }
@@ -1930,13 +1878,8 @@ function setcheckBox() {
         });
     }
 }
-
-
 function setmyCheckBox(event) {
-     //if (event) {
-     //   event.preventDefault();
-    //   }
-   // console.debug("setmyCheckBox called, event:", event);
+     
     var is_pte = document.querySelector("#bulk-actions-toolbar-top") !== null;
     // if the translator is a PTE than we do not need to add the extra checkboxes
     if (!is_pte) {
@@ -2005,7 +1948,6 @@ function deselectCheckBox() {
     });
 }
 
-
 async function validateOld(showDiff) {
     var counter = 0;
     var vartime = 20000;
@@ -2016,18 +1958,9 @@ async function validateOld(showDiff) {
     var startTime;
     var records = {};
     var textareaElem;
-   // console.debug("we are checking for old strings");
-   
-   // const template = `
-   // <div class="indeterminate-progress-bar">
-   //     <div class="indeterminate-progress-bar__progress"></div>
-  //  </div>
-   // `;
     var myheader = document.querySelector('header');
-    // setPostTranslationReplace(postTranslationReplace, formal);
     records = await document.querySelectorAll("tr.preview")
     // we do not want to show the progress bar outside of the project table list
-    //console.debug("lengte:",records.length,typeof records.length)
     if ((records.length) > 1) {
         let progressbar = document.querySelector(".indeterminate-progress-bar");
         if (progressbar == null) {
@@ -2056,7 +1989,6 @@ async function validateOld(showDiff) {
             let url = ""
             newurl = ""
         }
-        // console.debug("newurl:", newurl)
         let single = "False";
         window.scrollTo({ top: 0, behavior: 'smooth' });
         const processRecordWithDelay = async (record, delay,processed) => {
@@ -2071,13 +2003,9 @@ async function validateOld(showDiff) {
                 counter++;
                 current = document.querySelector("#editor-" + row + " div.editor-panel__left div.panel-header span.panel-header__bubble");
                 textareaElem = await record.querySelector(".translation.foreign-text");
-                //console.debug("current:", current.innerText)
-                console.debug("textareaElem:", textareaElem)
                 let showName = false;
-                //let showDiff = true;
                 if (textareaElem != null) {
                     let prev_trans = textareaElem.innerText;
-                    //console.debug("translation:", prev_trans)
                     // we need to set default values, otherwise errors will popup
                     let currcount = 0;
                     let wordCount=0;
@@ -2086,7 +2014,6 @@ async function validateOld(showDiff) {
                     let toolTip="";
                     let newText=""
                     let result = { wordCount, foundCount, percent, toolTip, newText }
-
                     checkElem = record.querySelector(".priority");
                     if (current.innerText != 'untranslated' && current.innerText != null) {
                         await fetchOld(checkElem, result, newurl + "?filters%5Bstatus%5D=either&filters%5Boriginal_id%5D=" + row + "&sort%5Bby%5D=translation_date_added&sort%5Bhow%5D=asc", single, originalElem, row, rowId, showName, current.innerText, prev_trans, currcount, showDiff);
@@ -2095,8 +2022,6 @@ async function validateOld(showDiff) {
                 else {console.debug("we could not fetch the text of the record, probably de to 429 error")}
                 const endTime = Date.now(); // Record the end time
                 const timeDifference = endTime - startTime; // Calculate the time difference
-                //console.log('Time taken for processing this record:', timeDifference, 'milliseconds');
-                //console.debug("record!:",record)
                 return record; // Return the processed record (if needed)
             } catch (error) {
                 console.error('Error processing record:', error.message);
@@ -2109,7 +2034,6 @@ async function validateOld(showDiff) {
         };
 
         const delayBetweenProcessing = 200; // Delay between processing each record in milliseconds
-
         const processRecordsSequentially = async () => {
             try {
                 for (let i = 0; i < records.length; i++) {
@@ -2121,13 +2045,10 @@ async function validateOld(showDiff) {
                         if ((records.length) > 1) {
                             let check = __("Check old is ready")
                             toastbox("info", check, "2500", "Checked");
-                            //  let check=__("Check old is ready")
-                            //      messageBox("info", check)
-
+                            
                             // checking old records done
                             progressbar = document.querySelector(".indeterminate-progress-bar");
                             let progressbarStyle = document.querySelector(".indeterminate-progress-bar__progress");
-
                             progressbarStyle.style.animation = 'none'
                             progressbar.style.display = "none";
                         }
@@ -2209,9 +2130,7 @@ async function validatePage(language, showHistory, locale, showDiff, DefGlossary
     var old_status;
     let formal = checkFormal(false);
     var myglossary = ""
-    //console.debug("Is formal:",formal)
     if (formal == true) {
-       // console.debug("we have formal")
         DefGlossary == false
         myglossary = glossary1
     }
@@ -2219,18 +2138,9 @@ async function validatePage(language, showHistory, locale, showDiff, DefGlossary
         DefGlossary == true
         myglossary = glossary
     }
-    //console.debug("validatePage glossary:",myglossary)
-    // html code for counter in checkbox
-
-//    const line_counter = `
-//    <div class="line-counter">
-//        <span class="text-line-counter"></span>
-//    </div>
-//    `;
 
     // 12-06-2021 PSS added project to url so the proper project is used for finding old translations
     let f = document.getElementsByClassName("breadcrumb");
-    //console.debug("breadcrumb:",f)
     if (f[0] != null) {
         if (typeof f[0].firstChild != 'undefined') {
             let url = f[0].firstChild.baseURI;
@@ -2250,7 +2160,6 @@ async function validatePage(language, showHistory, locale, showDiff, DefGlossary
     // PSS divProjects can be present but trhead is empty if it is not a project
     var tr = document.getElementById("translations");
     // 18-10-2022 Fix for issue #253 table header wrong within tab discussions
-    //console.debug("Trows:",tr)
     var discussion = checkDiscussion();
     if (!discussion) {
         if (tr != null) {
@@ -2373,12 +2282,10 @@ async function validatePage(language, showHistory, locale, showDiff, DefGlossary
         }
         if (textareaElem.innerText != "") {
             translation = textareaElem.innerText;
-            // console.debug("we do have a innerText")
         }
         else {
             translation = textareaElem.textContent
         }
-        //console.debug("showname:",showName)
         if (showName == true) {
             // We need to check if the translation is exactly the same as the original
             nameDiff = isExactlyEqual(original, translation)
@@ -2394,10 +2301,8 @@ async function validatePage(language, showHistory, locale, showDiff, DefGlossary
             // it is not a name, so we do not show the label
             nameDiff = false;
         }
-        //console.debug("ValidatePage nameDiff:", nameDiff+" "+rowId)
-        // console.debug("ValidatePage showName:",showName)
+        
         var result = validate(language, original, translation, locale, false, rowId, false, DefGlossary);
-        //console.debug("validate in validatepage line 2353:",original,result,result.toolTip)
         let record = e.previousSibling.previousSibling.previousSibling
         // this is the start of validation, so no prev_trans is present      
         prev_trans = translation
@@ -2406,14 +2311,10 @@ async function validatePage(language, showHistory, locale, showDiff, DefGlossary
         mark_preview(preview, result.toolTip, textareaElem.textContent, rowId, false)
         //}, waiting);
         if (rowcount == 1) {
-            //console.debug(" we are starting observer")
-            // console.debug("e:",e)
             mytextarea = e.getElementsByClassName('foreign-text')
 
             // 30-06-2021 PSS set fetch status from local storage
             chrome.storage.local.set({ "noOldTrans": "False" }, function () {
-                // Notify that we saved.
-                // alert("Settings saved");
             });
         }
     }
@@ -2459,19 +2360,14 @@ async function set_glotdict_style() {
             chrome.storage.local.get(["glotDictGlos"],
                 function (data) {
                     let myGlotDictStat = getGlotDictStat()
-                    //console.debug("is GlotDict active:", myGlotDictStat)
                     if (myGlotDictStat) {
                         var is_pte = document.querySelector("#bulk-actions-toolbar-top") !== null;
                         //if (showGlosLine==true) {
                         // 09-09-2021 PSS added fix for issue #137 if GlotDict active showing the bar on the left side of the prio column
                         showGlosLine = data.glotDictGlos;
-                        //console.debug("showGlosLine", showGlosLine)
                         // Do not show the GlotDict
                         if (showGlosLine == 'false') {
-                            //console.debug("showGlosLine:", showGlosLine)
-                          //  console.debug("pte:", is_pte)
                             if (is_pte) {
-                                //console.debug("We are PTE")
                                 const style = document.createElement("style");
                                 style.innerHTML = `
                               table.translations tr.preview.has-glotdict .original::before {
@@ -2492,9 +2388,7 @@ async function set_glotdict_style() {
                         }
                         else {
                             // show GlotDoct is active
-                            //console.debug("are we PTE:", is_pte)
                             if (is_pte) {
-                                //console.debug("we are showing the GlotDict")
                                 const style = document.createElement("style");
                                 style.innerHTML = `
                                table.translations tr.preview.has-glotdict .original::before {
@@ -2601,7 +2495,6 @@ function close_toast() {
 
 
 async function messageBox(type, message) {
-    //console.debug("messageBox called:", type, message);
     currWindow = window.self;
     let title = __("Message");
     try {
@@ -2613,7 +2506,6 @@ async function messageBox(type, message) {
             myWindow: currWindow,
             closeStyle: "alert-close",
         });
-        //console.debug("cuteAlert resolved normally");
     } catch (err) {
         console.error("cuteAlert FAILED:", err);
     }
@@ -2639,8 +2531,6 @@ function getPreview(rowId) {
     preview = document.querySelector(`#preview-${rowId}`)
     return preview
 }
-
-
 function exportGlossaryForOpenAi(locale = "NL") {
     const request = indexedDB.open("DeeplGloss", 1);
 
@@ -2684,7 +2574,6 @@ function exportGlossaryForOpenAi(locale = "NL") {
                     .map(([k, v]) => [k.trim(), v.trim()])
                     .filter(([k, v]) => k && v);
 
-               // console.debug("GLOBAL_GLOSSARY ready:", GLOBAL_GLOSSARY);
             }
         };
     };
@@ -2693,7 +2582,6 @@ function exportGlossaryForOpenAi(locale = "NL") {
         console.error("Failed to open IndexedDB:", event);
     };
 }
-
 
 //# This function checks if a text contains only an URL
 function isOnlyURL(text) {
@@ -2710,15 +2598,11 @@ function isURL(text) {
 }
 
 async function isWordInUrl(word,translation) {
-       // console.debug("isWordInUrl:", word)
-        is_in_URL = wptf_check_for_URL(word, translation)
-       // console.debug("is in URL changed:", is_in_URL)
+    is_in_URL = wptf_check_for_URL(word, translation)
     if (is_in_URL == true) {
-           // console.debug("1336 is in url",word)
             return true
         }
     else {
-       // console.debug("1336 is in url",word)
             return false
        }
 
@@ -2755,15 +2639,12 @@ function wptf_check_for_URL(word, translation) {
 }
 
 
-
-
 //# this function determines if a text is equal for capitals or text
 function isExactlyEqual(text1, text2) {
     return text1 === text2;
 }
 
 // Version 2025.05.02b - Fix inner capitalization and URL safety
-
 
 function restoreCase(original, translated, locale, ignoreList = '', debug = false) {
     if (debug) console.debug("[restoreCase] Original:", original);
@@ -2861,9 +2742,7 @@ function restoreCase(original, translated, locale, ignoreList = '', debug = fals
     return trimmed;
 }
 async function handlePlural1(row,translatedText) {
-  //  console.debug("We handle plural 1:", row, translatedText)
     previewElem = document.querySelector(`#preview-${row} .ul-plural li:nth-of-type(1) .translation-text`);
-  //  console.debug("in plural first line:", previewElem)
     previewElem.innerText = translatedText
 }
 
@@ -2915,7 +2794,6 @@ function logStringDiff(expected, actual) {
         }
     }
 
-    //console.debug("Diff:", result.join(" "));
 }
 
     function extractPlaceholders(text) {
@@ -2946,19 +2824,15 @@ function checkPlaceholders(original, translation, lang = "translation", LineNo) 
     if (translation != null && translation.trim() != "" && translation != "No suggestions") {
         const origPlaceholders = extractPlaceholders(original);
         const transPlaceholders = extractPlaceholders(translation);
-
         const origCount = countOccurrences(origPlaceholders);
         const transCount = countOccurrences(transPlaceholders);
-
         const allKeys = new Set([...Object.keys(origCount), ...Object.keys(transCount)]);
-
         const missing = [];
         const extra = [];
 
         for (const key of allKeys) {
             const oCount = origCount[key] || 0;
             const tCount = transCount[key] || 0;
-
             if (tCount < oCount) {
                 for (let i = 0; i < oCount - tCount; i++) missing.push(key);
             } else if (tCount > oCount) {
