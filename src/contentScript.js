@@ -1495,7 +1495,6 @@ function translatePageClicked(event) {
                     const currentLocale = checkLocale().toUpperCase();   // of de locale-var die hier al bestaat
                     const postTranslationReplace = getReplaceForLocale(data.postTranslationReplace, currentLocale);
                     const preTranslationReplace  = getReplaceForLocale(data.preTranslationReplace,  currentLocale);
-                    
                     translatePage(data.apikey, data.apikeyCerebras, data.apikeyDeepl, data.apikeyMicrosoft, data.apikeyKimi, data.apikeyOpenAI, data.apikeyMistral, data.apikeyClaude, data.apikeyDeepSeek, data.apikeyTranslateio, data.apikeyNLP, data.OpenAIPrompt, data.transsel, data.destlang, postTranslationReplace, preTranslationReplace, formal, data.convertToLower, data.DeeplFree, data.OpenAISelect, data.MistralSelect, openAIWait, OpenAItemp, data.spellCheckIgnore, deeplGlossary, data.OpenAITone, data.DeepLWait, data.OpenAiGloss, data.ClaudePrompt, data.ClaudSelect, data.apikeyOllama, data.LocalOllama, data.ollamaModel, data.ollamaPrompt, data.apikeyLingvanex, data.apikeyGemini, data.GeminiSelect, data.GeminiPrompt, data.LMStudioWait, data.apikeyOpenRouter, data.OpenRouterSelect, data.apikeygroq, data.groqSelect, data.groqBatchSize, data.KimiSelect, data.CerebrasSelect, data.apikeylara_accessKeyId,data.lara_accessKeySecretw, data.apikeyMeta, data.MetaSelect);
                 } else { messageBox("error", "You need to set the translator API"); }
             } else { messageBox("error", "You need to set the parameter for Destination language"); }
@@ -3350,7 +3349,6 @@ async function fetchOld(checkElem, result, url, single, originalElem, row, rowId
     fetch(url, { headers })
         .then(response => {
             if (!response.ok) {
-                console.debug("fetchOld skipped — status:", response.status, rowId);
                 throw new Error("fetchOld HTTP " + response.status);
             }
             return response.text();
