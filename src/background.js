@@ -126,6 +126,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             const start = Date.now();
             const dataToSend = request.data;
             const apiKey = dataToSend.apiKey;
+            //console.debug("alibaba request received:", dataToSend)
            // const baseUrl = dataToSend.baseUrl
             //    || "https://ws-jfu0174yr92bwsnt.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1";
             // Default to Singapore (intl) — the region you can actually register for + test on.
@@ -172,6 +173,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                 const hint = resp.status === 0
                     ? " (status 0 — response blocked before a real status; host_permissions issue)"
                     : "";
+                //console.debug("alibaba error:", `Alibaba request failed (${resp.status})${hint}: ${msg}`);
                 sendResponse({ error: `Alibaba request failed (${resp.status})${hint}: ${msg}` });
                 return;
             }
@@ -187,6 +189,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             // net als bij de andere providers.
             sendResponse({ result: data });
             } catch (err) {
+                console.debug("alibaba error:",err)
                 console.error("alibaba: failed to parse body:", err);
                 sendResponse({ error: `Alibaba response parse error: ${err.message}` });
             }

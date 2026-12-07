@@ -263,16 +263,16 @@ async function getTransgroq(
         if (prunedGlossary) {
             for (const line of prunedGlossary.split(/,\s*|\n/)) {
                 const m = line.match(/"(.+?)"\s*->\s*"(.+?)"/);
-                if (!m) continue;
+               if (!m) continue;
                 const source = m[1];
                 const target = m[2];
                 if (source.toLowerCase() === target.toLowerCase()) continue; // DO NOT TRANSLATE
-                const escaped = source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-                item.tr = item.tr.replace(new RegExp("\\b" + escaped + "\\b", "gi"), target);
-            }
+                 const escaped = source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                 item.tr = item.tr.replace(new RegExp("\\b" + escaped + "\\b", "gi"), target);
+                }
             //console.debug("[Groq single] After glossary enforcement:", item.tr);
         }
-
+        
         const finalText = await postProcessTranslation(
             original,
             item.tr,
@@ -285,7 +285,7 @@ async function getTransgroq(
             [],
             mycontext
         );
-
+        
         await processTransl(
             original,
             finalText,
@@ -334,7 +334,7 @@ async function groqTranslate(
     mycontext
 ) {
     const originalPreProcessed = await preProcessOriginal(original, preverbs, "groq");
-
+    
     return await getTransgroq(
         original,
         destlang,
