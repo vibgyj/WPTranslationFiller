@@ -127,12 +127,7 @@ async function getTransgroq(
         .replace(/\{\{toLanguage\}\}/g, resolvedLanguage)
         .replace(/\{\{tone\}\}/g,       OpenAITone ?? "")
         .replace(/\{\{text\}\}/g,       promptItems)
-        .replace(/\{\{glossary\}\}/g,   prunedGlossary); // glossary in prompt AND in g field
-    //console.debug("prompt:\n", prompt);
-    //console.debug("[Groq single] rowId:", rowId);
-    //console.debug("[Groq single] prunedGlossary:", prunedGlossary || "(empty)");
-    //console.debug("[Groq single] promptItems:", promptItems);
-    //console.debug("[Groq single] full prompt sent to model:\n", prompt);
+        .replace(/\{\{glossary\}\}/g,   prunedGlossary); // glossary in prompt AND in g field 
 
    const REASONING_CONFIG = {
     "qwen/qwen3.6-27b": { reasoning_effort: "none" },

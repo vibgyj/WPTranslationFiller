@@ -368,196 +368,146 @@ messages = [
 
 
 
-async function reviewopenRouter(original, language, record, apikeyOpenAI, OpenAIPrompt, reviewPrompt, originalPreProcessed, rowId, transtype, plural_line, formal, locale, convertToLower, editor,translatedText,preview) {
-    var row = "";
-    var ul = "";
-    var current = "";
-    var prevstate = "";
-    var pluralpresent = "";
-    var responseObj = "";
-    var textareaElem = "";
-    var select = "";
-    var textareaElem1 = "";
-    var previewElem = "";
-    //var preview = "";
-    var status = "";
-    var error;
-    var data;
-    var link;
-    var timeout = 1000;
-    //console.debug("origpre:", originalPreProcessed)
-    // PSS 09-07-2021 additional fix for issue #102 plural not updated
-    current = document.querySelector(`#editor-${rowId} span.panel-header__bubble`);
-    prevstate = current.innerText;
-    language = language.toUpperCase();
-    //console.debug("Review prompt:", reviewPrompt)
-    var prompt = reviewPrompt.replace('placeholder_original', original)
-    prompt = prompt.replace('placeholder_translated',translatedText)
-    originalPreProcessed = "'" + originalPreProcessed + "'" + "|\n"
-    var message = [{ 'role': 'user', 'content': prompt }];
-    let mymodel = "gpt-3.5-turbo"
-    var data1 = {
-        messages: message,
-        model: mymodel,
+// Herziene versie van reviewopenRouter
+// - geeft altijd een Promise terug (zodat de aanroeper kan awaiten)
+// - retry bij 429 / 5xx met oplopende wachttijd
+// - tolerante interpretatie van het antwoord (Yes/Ja/Correct/OK, hoofdletterongevoelig)
+// - elke regel krijgt altijd een status: ✅, ⚠, ❓ of ❌
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const REVIEW_MODEL = "anthropic/claude-sonnet-5.5";
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Zet een statusicoon (en optioneel een reden) in de preview
+function setReviewStatus(preview, icon, reason) {
+    if (!preview) {
+        console.debug("Geen preview-element voor deze regel");
+        return;
+    }
+    preview.querySelector('.review-status')?.remove();
+    preview.querySelector('.review-reason')?.remove();
+
+    const status = document.createElement('span');
+    status.className = 'review-status';
+    status.textContent = icon + ' ';
+    preview.insertBefore(status, preview.firstChild);
+
+    if (reason) {
+        const reasonElem = document.createElement('div');
+        reasonElem.className = 'review-reason';
+        reasonElem.innerText = reason;
+        preview.appendChild(reasonElem);
+    }
+}
+
+// Interpreteer het antwoord van het model
+// Geeft { verdict: "ok" | "nok" | "unknown", reason: string }
+function parseReviewAnswer(text) {
+    const clean = (text || "")
+        .trim()
+        .replace(/^[\s*_"'`>#-]+/, "");   // markdown/quotes aan het begin weghalen
+
+    if (/^(yes|ja|correct|ok|okay)\b/i.test(clean)) {
+        return { verdict: "ok", reason: "" };
+    }
+    const noMatch = clean.match(/^(no|nee|incorrect)\b[\s,:.\-–]*([\s\S]*)/i);
+    if (noMatch) {
+        return { verdict: "nok", reason: noMatch[2].trim() || "No reason provided" };
+    }
+    return { verdict: "unknown", reason: clean || "Leeg antwoord" };
+}
+
+async function reviewopenRouter(original, language, record, apikeyOpenAI, OpenAIPrompt, reviewPrompt,
+    originalPreProcessed, rowId, transtype, plural_line, formal, locale, convertToLower, editor,
+    translatedText, preview) {
+    console.debug("Starting reviewopenRouter for rowId:", rowId, "original:", original)
+    // Functie als vervanging, zodat $-tekens in de tekst niet als patroon worden gelezen
+    const prompt = reviewPrompt
+        .replace('placeholder_original', () => original)
+        .replace('placeholder_translated', () => translatedText);
+
+    const body = {
+        model: REVIEW_MODEL,
+        messages: [{ role: 'user', content: prompt }],
         max_tokens: 1000,
-        n: 1,
-        temperature: 0,
-        frequency_penalty: 0,
-        presence_penalty: 0,
-        top_p: 0,
-        stop: '|\n',
-    }
+        temperature: 0
+    };
 
-    var newdata = {
-        "model": "text-davinci-edit-001",
-        "input": originalPreProcessed,
-        "instruction": prompt,
-        "temperature": 0,
-        "top_p": 1
-    }
-    var data = {
-        "model": "text-davinci-003",
-        "prompt": "Translate into Dutch\n\n${originalPreProcessed}",
-        "temperature": 0,
-        "top_p": 1
-    }
+    const maxAttempts = 3;
+    let lastError = null;
 
-    
-    var link = "https://api.openrouter.ai/v1/chat/completions";
-    
-
-    //console.debug("link:",link)
-    const response = fetch(link, {
-        body: JSON.stringify(data1),
-        method: "POST",
-        headers: {
-            "content-type": "application/json",
-            Authorization: "Bearer " + apikeyOpenAI,
-        },
-    })
-        .then(async response => {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        let response;
+        let data = null;
+        try {
+            response = await fetch(OPENROUTER_URL, {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    Authorization: "Bearer " + apikeyOpenAI,
+                },
+                body: JSON.stringify(body),
+            });
             const isJson = response.headers.get('content-type')?.includes('application/json');
-            data = isJson && await response.json();
-            //console.debug("Response:", data);
-            // check for error response
-            if (!response.ok) {
-                // get error message from body or default to response status
-                //console.debug("data:", data, response.status)
-                if (typeof data != "undefined") {
-                    errorstate = "NOK"
-                    error = [data, error, response.status, errorstate];
-                }
-                else {
-                    let message = 'Noresponse';
-                    data = "noData";
-                    errorstate = "NOK"
-                    error = [data, message, response.status, errorstate];
-                }
-                return Promise.reject(error);
-            }
-            else {
-                errorstate = "OK";
-                //We do have a result so process it
-                //console.debug('result:', data);
-                open_ai_response = data.choices[0];
-                if (typeof open_ai_response.message.content != 'undefined') {
-                    let text = open_ai_response.message.content;
-                    // Bestaande status + reden opruimen (echte nodes, geen innerHTML)
-                    preview.querySelector('.review-status')?.remove();
-                    preview.querySelector('.review-reason')?.remove();
+            data = isJson ? await response.json() : null;
+        } catch (netErr) {
+            // Netwerkfout: opnieuw proberen
+            lastError = "Network error: " + netErr.message;
+            console.debug(`Regel ${rowId}: ${lastError} (poging ${attempt})`);
+            await sleep(1000 * attempt);
+            continue;
+        }
 
-                    if (text != "" && text.indexOf("Yes") !== -1) {
-                        const status = document.createElement('span');
-                        status.className = 'review-status';
-                        status.textContent = '\u{2705} ';
-                        preview.insertBefore(status, preview.firstChild);
-                    } else {
-                        const reasonMatch = text.match(/No[,:]?\s*(.*)/i);
-                        const reason = reasonMatch && reasonMatch[1] ? reasonMatch[1].trim() : "No reason provided";
+        if (response.ok) {
+            const text = data?.choices?.[0]?.message?.content;
+            if (typeof text !== "string" || text.trim() === "") {
+                setReviewStatus(preview, '\u{2753}', "Geen tekst ontvangen");
+                return "NOK";
+            }
+            console.debug(`Regel ${rowId}: review response:`, text);
+            const result = parseReviewAnswer(text);
+            if (result.verdict === "ok") {
+                setReviewStatus(preview, '\u{2705}');
+            } else if (result.verdict === "nok") {
+                setReviewStatus(preview, '\u{26A0}', result.reason);
+            } else {
+                console.debug(`Regel ${rowId}: onverwacht antwoord:`, text);
+                setReviewStatus(preview, '\u{2753}', result.reason);
+            }
+            return "OK";
+        }
 
-                        const status = document.createElement('span');
-                        status.className = 'review-status';
-                        status.textContent = '\u{26A0} ';
-                        preview.insertBefore(status, preview.firstChild);
+        // Foutafhandeling
+        const status = response.status;
+        const apiMessage = data?.error?.message || ("HTTP " + status);
+        lastError = "Error " + status + ": " + apiMessage;
 
-                        const reasonElem = document.createElement('div');
-                        reasonElem.className = 'review-reason';
-                        reasonElem.innerText = reason;      // was al veilig
-                        preview.appendChild(reasonElem);
-                    }
-                    return Promise.resolve(errorstate)
-                }
-                else {
-                    text = "No text received"
-                    console.debug("No text received!")
-                    errorstate = "NOK";
-                }
-                return Promise.resolve(errorstate)
-            }
-        })
-        .catch(error => {
-            //console.debug("error:",error)
-            if (error[2] == "400") {
-                errorstate = "Error 400";
-                if (editor) {
-                    messageBox("error", "Error 400:" + error[0].error.message)
-                }
-            }
-            else if (error[2] == "401") {
-                errorstate = "Error 401";
-                if (editor) {
-                    messageBox("error", "Error 401 Authorization failed.Please supply a valid auth_key parameter.")
-                }
-            }
-            else if (error[2] == '404') {
-                alert("Error 404 The requested resource could not be found.")
-                errorstate = "Error 404";
-            }
-            else if (error[2] == '429') {
-                if (editor) {
-                    messageBox("error", "The model: " + mymodel + " is currently overloaded with other requests")
-                }
-                errorstate = "Error 429" + error[0].error.message;
-            }
-            else if (error[2] == '456') {
-                //alert("Error 456 Quota exceeded. The character limit has been reached")
-                errorstate = "Error 456";
-            }
-            else if (error[2] == '503') {
-                messageBox("error", "The server cannot handle the request")
-                //alert("Error 456 Quota exceeded. The character limit has been reached")
-                errorstate = "Error 503";
-            }
-            else {
-                if (editor) {
-                    messageBox("error", "Some uncatched error has been found." + error[0])
-                }
-                if (error != "undefined") {
-                    if (error[0] != 'undefined') {
-                        errorstate = error[0].error.message
+        if (status === 429 || status >= 500) {
+            // Tijdelijk probleem: wachten en opnieuw proberen
+            console.debug(`Regel ${rowId}: ${lastError} (poging ${attempt})`);
+            await sleep(2000 * attempt);
+            continue;
+        }
 
-                    }
-                    else {
-                        console.debug("error[0] is undefined! ", error)
-                        errorstate = "NOK";
-                    }
-                }
-                else {
-                    errorstate = "OK";
-                }
+        // 400 / 401 / 404 e.d.: opnieuw proberen heeft geen zin
+        if (editor) {
+            if (status === 401) {
+                messageBox("error", "Error 401: authorization failed. Controleer je OpenRouter API key.");
+            } else {
+                messageBox("error", lastError);
             }
+        }
+        setReviewStatus(preview, '\u{274C}', lastError);
+        return lastError;
+    }
 
-            // console.debug("return of errorstate:", errorstate)
-            return errorstate;
-        }).then(err => {
-            //console.debug("in then:", err);
-            if (typeof err != "undefined") {
-                let errorstate = err; return errorstate
-            }
-            else {
-                console.debug("found err:", err)
-            }
-
-        })
-
+    // Alle pogingen mislukt
+    if (editor) {
+        messageBox("error", "Review mislukt na " + maxAttempts + " pogingen: " + lastError);
+    }
+    setReviewStatus(preview, '\u{274C}', lastError);
+    return lastError || "NOK";
 }

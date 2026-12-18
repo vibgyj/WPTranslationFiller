@@ -158,6 +158,7 @@ let showLocalOllama = document.getElementById("ollama-local");
 let showNoPeriodCheckbox = document.getElementById("no-period");
 let showdDebugModeCheckbox = document.getElementById("debugmode");
 let showdNoUICheckbox = document.getElementById("NoUI");
+let showdNoValidationCheckbox = document.getElementById("disable-validation");
 let shownoChevronsCheckbox = document.getElementById("noChevrons");
 
 document.getElementById('show-changelog-link').addEventListener('click', function (e) {
@@ -370,7 +371,7 @@ async function loadCerebrasModels(preselectValue) {
 document.getElementById("refreshCerebrasModels").addEventListener("click", function () {
     loadCerebrasModels(cerebrasselectBox.value || undefined);
 });
-chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi", "apikeyMicrosoft", "apikeyOpenAI", "apikeyDeepSeek", "apikeyTranslateio", "apikeyClaude", "apikeyMeta", "apikeygroq", "apikeyMistral", "apikeyOllama", "apikeyOpenRouter", "apikeyLingvanex", "apikeyGemini", "apikeyNLP", "GeminiPrompt", "OpenAIPrompt", "ClaudePrompt", "CerebrasSelect", "MetaSelect","OpenAISelect", "OpenRouterSelect", "ClaudSelect", "KimiSelect", "GeminiSelect", "groqSelect", "MistralSelect", "OpenAITone", "OpenAItemp", "AI_Top_p", "AI_Top_k", "OpenAIWait", "DeepLWait", "LMStudioWait", "reviewPrompt", "transsel", "destlang", "glossaryFile", "glossaryFileSecond", "postTranslationReplace", "preTranslationReplace", "spellCheckIgnore", "showHistory", "showTransDiff", "glotDictGlos", "convertToLower", "DeeplFree", "TMwait", "bulkWait", "interXHR", "LtKey", "LtUser", "LtLang", "LtFree", "Auto_spellcheck", "Auto_review_OpenAI", "ForceFormal", "DefGlossary", "WPTFscreenWidth", "strictValidate", "autoCopyClip", "TMtreshold", "DownloadPath", "DisableAutoClose", "LocalOllama", "ollamaModel", "ollamaPrompt", "noPeriod", "DebugMode", "noUI", "groqBatchSize", "apikeylara_accessKeyId","lara_accessKeySecret", "noChevrons"], function (data) {
+chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi", "apikeyMicrosoft", "apikeyOpenAI", "apikeyDeepSeek", "apikeyTranslateio", "apikeyClaude", "apikeyMeta", "apikeygroq", "apikeyMistral", "apikeyOllama", "apikeyOpenRouter", "apikeyLingvanex", "apikeyGemini", "apikeyNLP", "GeminiPrompt", "OpenAIPrompt", "ClaudePrompt", "CerebrasSelect", "MetaSelect","OpenAISelect", "OpenRouterSelect", "ClaudSelect", "KimiSelect", "GeminiSelect", "groqSelect", "MistralSelect", "OpenAITone", "OpenAItemp", "AI_Top_p", "AI_Top_k", "OpenAIWait", "DeepLWait", "LMStudioWait", "reviewPrompt", "transsel", "destlang", "glossaryFile", "glossaryFileSecond", "postTranslationReplace", "preTranslationReplace", "spellCheckIgnore", "showHistory", "showTransDiff", "glotDictGlos", "convertToLower", "DeeplFree", "TMwait", "bulkWait", "interXHR", "LtKey", "LtUser", "LtLang", "LtFree", "Auto_spellcheck", "Auto_review_OpenAI", "ForceFormal", "DefGlossary", "WPTFscreenWidth", "strictValidate", "autoCopyClip", "TMtreshold", "DownloadPath", "DisableAutoClose", "LocalOllama", "ollamaModel", "ollamaPrompt", "noPeriod", "DebugMode", "noUI", "groqBatchSize", "apikeylara_accessKeyId","lara_accessKeySecret", "noChevrons", "disableValidation"], function (data) {
     
     if (data.DeeplFree == true) {
             apikeydeeplCheckbox.checked = true
@@ -870,6 +871,17 @@ if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
         shownoChevronsCheckbox.checked = false;
     }
     
+    if (data.disableValidation != "null") {
+        if (data.disableValidation == true) {
+            showdNoValidationCheckbox.checked = true;
+        }
+        else {
+            showdNoValidationCheckbox.checked = false;
+        }
+    }
+    else {
+        showdNoValidationCheckbox.checked = false;
+    }
     if (data.LocalOllama != "null" && typeof data.LocalOllama != "undefined") {
         if (data.LocalOllama == true) {
             showLocalOllama.checked = true;
@@ -1227,6 +1239,7 @@ button.addEventListener("click", function () {
             AI_Top_p: AI_Top_p_Val,
             DebugMode: showDebugMode,
             noChevrons: shownoChevrons,
+            disableValidation: showdNoValidationCheckbox.checked,
             noUI: showNoUI,
             groqBatchSize: groqBatchSizeBox.value
         });

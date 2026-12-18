@@ -308,63 +308,24 @@ if (typeof stripPromptComments === "undefined") {
 }
 
 function adjustLayoutScreen() {
-    // Retrieve value from chrome local storage
     chrome.storage.local.get(['WPTFscreenWidth'], function (result) {
-        // Access the stored value
-        var myScreenWidth;
-        myScreenWidth = result.WPTFscreenWidth;
-        var screenWidth = window.innerWidth;
-        var gpContentElement = document.querySelector('.gp-content');
-        // Perform actions based on the stored value
-        if (myScreenWidth === null) {
-            // set the deafault value
-            if (screenWidth == 1455) {
-                myScreenWidth = '90%';
-                // Apply the new max-width style with !important
-                gpContentElement.style.setProperty('max-width', myScreenWidth, 'important');
-                chrome.storage.local.set({
-                    WPTFscreenWidth: '90'
-                });
-            }
-            else {
-                myScreenWidth = '90%';
-                // Apply the new max-width style with !important
-                gpContentElement.style.setProperty('max-width', myScreenWidth, 'important');
-                chrome.storage.local.set({
-                    WPTFscreenWidth: '90'
-                });
-            }
-
-        } else if (typeof myScreenWidth == 'undefined') {
-            if (screenWidth == 1455) {
-                myScreenWidth = '90%';
-                // Apply the new max-width style with !important
-                gpContentElement.style.setProperty('max-width', myScreenWidth, 'important');
-                chrome.storage.local.set({
-                    WPTFscreenWidth: '90'
-                });
-            }
-            else {
-                myScreenWidth = '90%';
-                // Apply the new max-width style with !important
-                gpContentElement.style.setProperty('max-width', myScreenWidth, 'important');
-                chrome.storage.local.set({
-                    WPTFscreenWidth: '90'
-                });
-            }
-
+        let pct = parseInt(result.WPTFscreenWidth, 10);
+        if (!pct) {
+            pct = 90;
+            chrome.storage.local.set({ WPTFscreenWidth: '90' });
         }
-        else {
-            // Generate the new max-width style based on the stored value
-            // Apply the new max-width style with !important
-            myScreenWidth = myScreenWidth + "%"
-            if (gpContentElement != null) {
-                gpContentElement.style.setProperty('max-width', myScreenWidth, 'important');
-            }
-        }
+        const el = document.querySelector('.gp-content');
+        if (el) el.style.setProperty('max-width', pct + '%', 'important');
     });
 }
 
+// Direct bij het laden toepassen, niet pas als er een editor opengaat
+adjustLayoutScreen();
+
+// Meteen bijwerken als de instelling in de opties wordt gewijzigd
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.WPTFscreenWidth) adjustLayoutScreen();
+});
 function createProgressBar() {
     const outer = document.createElement('div');
     outer.className = 'indeterminate-progress-bar';
@@ -1235,37 +1196,195 @@ function insertAlstublieftIfPlease(original, dutch) {
 
 
 // v4 - strip brackets from English words so "(You" matches "You"
-function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, formal = false) {
+// =====================================================================
+// Taalregels voor het plaatsen van het beleefdheidswoord (alstublieft, bitte, ...)
+// Het beleefdheidswoord zelf komt uit replaceVerbs; hier staat alleen WAAR het moet komen.
+// =====================================================================
+
+// Basisregels per taal (eerste deel van de locale: "nl", "de", ...)
+const POLITE_RULES = {
+    nl: {
+        // Infinitief achteraan: "selecteren", "importeren"
+        infinitive: /^\p{L}{3,}en$/u,
+        shortInfinitives: ['gaan', 'staan', 'slaan', 'zijn', 'doen', 'zien'],
+        // Eerste woorden die op een infinitiefzin wijzen (geen gebiedende wijs)
+        nonImperativeStarters: [
+            'wat', 'welke', 'welk', 'wie', 'waar', 'waarom', 'hoe', 'wanneer',
+            'de', 'het', 'een', 'uw', 'je', 'jouw', 'u', 'dit', 'dat', 'deze', 'die',
+            'alle', 'elk', 'elke', 'geen',
+            'om', 'op', 'in', 'naar', 'van', 'met', 'voor', 'bij', 'uit', 'aan', 'over',
+            'onder', 'tijdens', 'na', 'hier', 'daar', 'er', 'eerst', 'nu', 'ook'
+        ],
+        // Woorden die na het werkwoord vóór het beleefdheidswoord blijven:
+        // "Selecteer het alstublieft", "Kijkt u alstublieft"
+        skipAfterVerb: ['het', 'u'],
+        // Woorden die nooit naar kleine letters mogen
+        keepCase: []
+    },
+    de: {
+        // "auswählen", "importieren", "ändern", "sammeln"
+        infinitive: /^\p{L}{2,}(?:en|ern|eln)$/u,
+        shortInfinitives: ['sein', 'tun'],
+        nonImperativeStarters: [
+            'was', 'welche', 'welcher', 'welches', 'wer', 'wo', 'wie', 'wann', 'warum',
+            'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen', 'einem',
+            'ihr', 'ihre', 'ihren', 'ihrem', 'ihrer', 'diese', 'dieser', 'dieses', 'alle',
+            'um', 'auf', 'in', 'an', 'zu', 'mit', 'für', 'von', 'bei', 'aus', 'nach',
+            'über', 'unter', 'hier', 'dort', 'zuerst', 'jetzt'
+        ],
+        // "Wählen Sie bitte die Datei"
+        skipAfterVerb: ['sie'],
+        // Formele aanspreekvormen blijven met hoofdletter
+        keepCase: ['sie', 'ihr', 'ihre', 'ihren', 'ihrem', 'ihrer', 'ihres', 'ihnen']
+    }
+};
+
+// Regionale afwijkingen: alleen de velden die verschillen (een lijst hier VERVANGT de basislijst)
+const POLITE_RULE_OVERRIDES = {
+    'nl-be': {},
+    'de-ch': {},
+    // 'de-de-formal': { ... }   // WordPress kent ook de_DE_formal
+};
+
+// "nl", "nl-be", "nl_BE", "de_DE_formal" → samengevoegde regels, of null bij onbekende taal
+function getPoliteRules(locale) {
+    const norm = String(locale || '').toLowerCase().replace(/_/g, '-');
+    const parts = norm.split('-');
+    const base = POLITE_RULES[parts[0]];
+    if (!base) return null;
+
+    // Langste passende override eerst: "de-de-formal" → "de-de-formal", dan "de-de"
+    let override = {};
+    for (let n = parts.length; n > 1; n--) {
+        const key = parts.slice(0, n).join('-');
+        if (POLITE_RULE_OVERRIDES[key]) { override = POLITE_RULE_OVERRIDES[key]; break; }
+    }
+    const r = { ...base, ...override };
+    return {
+        infinitive: r.infinitive,
+        shortInfinitives: new Set(r.shortInfinitives),
+        starters: new Set(r.nonImperativeStarters),
+        skipAfterVerb: new Set(r.skipAfterVerb),
+        keepCase: new Set(r.keepCase)
+    };
+}
+
+// HTML-tags en leestekens rond een woord weghalen
+function cleanWord(w) {
+    return w.replace(/<[^>]*>/g, '').replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+}
+
+// Infinitiefconstructie: "Wat u wilt importeren selecteren", "Was Sie importieren möchten auswählen"
+function isInfinitiveConstruction(words, rules) {
+    const cleaned = words.map(cleanWord).filter(Boolean);
+    if (cleaned.length < 2) return false;
+    const first = cleaned[0].toLowerCase();
+    const last = cleaned[cleaned.length - 1];
+    const lastIsInf = rules.infinitive.test(last) || rules.shortInfinitives.has(last.toLowerCase());
+    return lastIsInf && rules.starters.has(first);
+}
+
+// Lijn Engelse en vertaalde zinnen op elkaar uit (Gale-Church-achtig, op tekenlengte).
+// Toegestane stappen: 1-1, 2-1, 1-2, 1-0, 0-1. Zo valt een losse "Oops!" in het Engels
+// samen met de volgende zin of wordt overgeslagen, in plaats van alles te verschuiven.
+// Geeft per zin het groepsnummer terug: { engGroup: [...], tgtGroup: [...], groups: [{eng:[], tgt:[]}] }
+function alignSentences(engArr, tgtArr) {
+    const len = (s) => s.replace(/<[^>]*>/g, '').trim().length;
+    const le = engArr.map(len), lt = tgtArr.map(len);
+    const n = le.length, m = lt.length;
+    const ratio = (a, b) => Math.abs(Math.log((a + 1) / (b + 1)));
+    const moves = [
+        [1, 1, 0], [2, 1, 0.5], [1, 2, 0.5], [1, 0, null], [0, 1, null]
+    ];
+    const cost = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(Infinity));
+    const back = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(null));
+    cost[0][0] = 0;
+    for (let i = 0; i <= n; i++) {
+        for (let j = 0; j <= m; j++) {
+            if (cost[i][j] === Infinity) continue;
+            for (const [di, dj, penalty] of moves) {
+                const ni = i + di, nj = j + dj;
+                if (ni > n || nj > m) continue;
+                let c;
+                if (penalty === null) {
+                    // Skip: cheap for short sentences ("Oops!"), expensive for long ones
+                    const skipped = di ? le[i] : lt[j];
+                    c = 1 + skipped / 20;
+                } else {
+                    const a = le.slice(i, ni).reduce((x, y) => x + y, 0);
+                    const b = lt.slice(j, nj).reduce((x, y) => x + y, 0);
+                    c = penalty + ratio(a, b);
+                }
+                if (cost[i][j] + c < cost[ni][nj]) {
+                    cost[ni][nj] = cost[i][j] + c;
+                    back[ni][nj] = [i, j];
+                }
+            }
+        }
+    }
+    const groups = [];
+    let i = n, j = m;
+    while (i > 0 || j > 0) {
+        const [pi, pj] = back[i][j];
+        const g = { eng: [], tgt: [] };
+        for (let k = pi; k < i; k++) g.eng.push(k);
+        for (let k = pj; k < j; k++) g.tgt.push(k);
+        groups.unshift(g);
+        i = pi; j = pj;
+    }
+    const engGroup = new Array(n).fill(0), tgtGroup = new Array(m).fill(0);
+    groups.forEach((g, gi) => {
+        g.eng.forEach(k => engGroup[k] = gi);
+        g.tgt.forEach(k => tgtGroup[k] = gi);
+    });
+    return { engGroup, tgtGroup, groups };
+}
+
+// =====================================================================
+// Hoofdfunctie
+// =====================================================================
+function replaceVerbInTranslation(english, translation, replaceVerbs, debug = true, formal = false, locale = checkLocale()) {
     const markerBase = "__REPLACE_";
     let markerIndex = 0;
 
     const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    // Sentence splitter (keeps punctuation + newlines)
+    // Fragment splitter: sentences AND clauses (keeps punctuation + newlines)
     const sentenceSplitRegex = /(.*?)([.?!,;:](?:\s+|\r\n|\r|\n)|\s–\s|\r\n|\r|\n|$)/gs;
+    // Full-sentence splitter: only . ? ! and newlines, so comma differences between languages don't matter
+    const fullStopSplitRegex = /(.*?)([.?!](?:\s+|\r\n|\r|\n)|\r\n|\r|\n|$)/gs;
+    const splitWith = (text, re) =>
+        [...text.matchAll(re)].filter(m => m[1].trim() || m[2].trim()).map(m => m[1] + m[2]);
+
+    // Keep the untouched English: the comma heuristic below removes commas from `english`
+    const originalEnglish = english;
+    const engFullSentences = splitWith(originalEnglish, fullStopSplitRegex);
+    const tgtFullSentences = splitWith(translation, fullStopSplitRegex);
+    const alignment = alignSentences(engFullSentences, tgtFullSentences);
 
     // Initial splitting
     let engMatches = [...english.matchAll(sentenceSplitRegex)].filter(m => m[1].trim() || m[2].trim());
-    let dutMatches = [...dutch.matchAll(sentenceSplitRegex)].filter(m => m[1].trim() || m[2].trim());
+    let tgtMatches = [...translation.matchAll(sentenceSplitRegex)].filter(m => m[1].trim() || m[2].trim());
 
     let engSentences = engMatches.map(m => m[1] + m[2]);
-    let dutchSentences = dutMatches.map(m => m[1] + m[2]);
+    let targetSentences = tgtMatches.map(m => m[1] + m[2]);
 
     if (toBoolean(DebugMode)) {
+        console.debug("Locale:", locale);
         console.debug("English split:", engSentences);
-        console.debug("Dutch split:", dutchSentences);
+        console.debug("Target split:", targetSentences);
     }
 
     // --- Adjust English commas if sentence counts differ ---
-    if (engSentences.length !== dutchSentences.length) {
+    if (engSentences.length !== targetSentences.length) {
         let engCommaCount = (english.match(/,/g) || []).length;
-        const dutCommaCount = (dutch.match(/,/g) || []).length;
+        const tgtCommaCount = (translation.match(/,/g) || []).length;
 
         let adjustedEnglish = english;
         let adjustedEngMatches = engMatches;
         let adjustedEngSentences = engSentences;
 
-        while (adjustedEngSentences.length !== dutchSentences.length && engCommaCount > dutCommaCount) {
+        while (adjustedEngSentences.length !== targetSentences.length && engCommaCount > tgtCommaCount) {
             adjustedEnglish = adjustedEnglish.replace(',', '');
             adjustedEngMatches = [...adjustedEnglish.matchAll(sentenceSplitRegex)].filter(m => m[1].trim() || m[2].trim());
             adjustedEngSentences = adjustedEngMatches.map(m => m[1] + m[2]);
@@ -1299,20 +1418,21 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
     // Helper: determine if a position in text is at a sentence start
     const isAtSentenceStart = (text) => {
         return /^\s*$/.test(text) ||
-               /[.?!]\s*$/.test(text) ||
-               /[.?!]\s*\(\s*$/.test(text);
+            /[.?!]\s*$/.test(text) ||
+            /[.?!]\s*\(\s*$/.test(text);
     };
 
-    // === Step 1: Global positional pronoun replacement ===
-    // We work across the FULL text rather than per sentence, because the comma-adjustment
-    // heuristic can misalign English/Dutch sentence pairs. By collecting all English pronoun
-    // entries and all Dutch informal occurrences globally in order, then matching them 1:1,
-    // we get correct positional mapping regardless of how sentences are aligned.
+    // === Step 1: Positional pronoun replacement ===
+    // English pronouns are matched 1:1, in order, to informal occurrences in the target text.
+    // Full sentences (split on . ? ! only) are first aligned with alignSentences(), so an
+    // extra English sentence like "Oops!" or different commas can't misalign them. Matching
+    // then stays WITHIN each aligned group, so an extra "je" in one sentence (with no English
+    // "you") cannot shift the matches in later sentences.
 
     // 1a. Collect all English pronoun entries in order across all sentences
     const globalEngPronouns = [];
-    for (let i = 0; i < engSentences.length; i++) {
-        const eng = engSentences[i] || "";
+    for (let i = 0; i < engFullSentences.length; i++) {
+        const eng = engFullSentences[i] || "";
         const words = eng.trim().split(/\s+/);
         const firstWord = words[0] || "";
         const rest = words.slice(1).map(w => w.toLowerCase());
@@ -1321,32 +1441,49 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
         if (toBoolean(DebugMode)) {
             console.debug(`\n--- Sentence ${i + 1} ---`);
             console.debug("English words (normalized):", normalizedEnglish);
-            console.debug("Dutch:", dutchSentences[i] || "");
+            console.debug("Target:", tgtFullSentences[i] || "");
         }
 
         normalizedEnglish.forEach((word) => {
-            const matchEntry = validReplacements.find(([en]) => typeof en === 'string' && en === word);
+            // Case-insensitive: "You" at the start of a sentence must match "you" too
+            const matchEntry = validReplacements.find(([en]) =>
+                typeof en === 'string' && en.toLowerCase() === word.toLowerCase());
             if (!matchEntry) return;
             const [, informal, formalWord] = matchEntry;
             if (toBoolean(DebugMode)) {
-                console.debug(`Match found for "${word}" → looking for Dutch informal "${informal}" → will replace with "${formalWord}"`);
+                console.debug(`Match found for "${word}" → looking for informal "${informal}" → will replace with "${formalWord}"`);
             }
-            globalEngPronouns.push({ informal, formalWord, engWord: word });
+            globalEngPronouns.push({ informal, formalWord, engWord: word, group: alignment.engGroup[i] });
         });
     }
 
-    // 1b. Join all Dutch sentences into one full string for global matching
-    let dutchFull = dutchSentences.join("");
+    // 1b. Join all target sentences into one full string for global matching
+    let targetFull = tgtFullSentences.join("");
 
-    // 1c. Find all Dutch informal occurrences across the full text, sorted by position
+    // Start offset of every target sentence within targetFull, to know which sentence an occurrence is in
+    const sentenceStarts = [];
+    {
+        let pos = 0;
+        for (const s of tgtFullSentences) { sentenceStarts.push(pos); pos += s.length; }
+    }
+    const sentenceOf = (index) => {
+        let k = 0;
+        while (k + 1 < sentenceStarts.length && sentenceStarts[k + 1] <= index) k++;
+        return k;
+    };
+    // Grouping key: informal word + aligned sentence group
+    const groupKey = (informal, group) => `${informal.toLowerCase()}|${group}`;
+
+    // 1c. Find all informal occurrences across the full text, sorted by position
     const uniqueInformals = [...new Set(globalEngPronouns.map(e => e.informal.toLowerCase()))];
-    const allDutchOccurrences = [];
+    const allTargetOccurrences = [];
     for (const inf of uniqueInformals) {
         const regex = new RegExp(`\\b${escapeRegex(inf)}\\b([.,!?:]?)(\\s|$)`, 'gi');
         let m;
-        while ((m = regex.exec(dutchFull)) !== null) {
-            allDutchOccurrences.push({
+        while ((m = regex.exec(targetFull)) !== null) {
+            allTargetOccurrences.push({
                 informal: inf,
+                group: alignment.tgtGroup[sentenceOf(m.index)],
                 matchIndex: m.index,
                 matchText: m[0],
                 punct: m[1] || '',
@@ -1354,38 +1491,38 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
             });
         }
     }
-    allDutchOccurrences.sort((a, b) => a.matchIndex - b.matchIndex);
+    allTargetOccurrences.sort((a, b) => a.matchIndex - b.matchIndex);
 
-    // 1d. Group by informal, match English pronouns to Dutch occurrences positionally
-    const dutchByInformal = {};
-    for (const d of allDutchOccurrences) {
-        const key = d.informal.toLowerCase();
-        if (!dutchByInformal[key]) dutchByInformal[key] = [];
-        dutchByInformal[key].push(d);
+    // 1d. Group by informal (and sentence when aligned), match English pronouns positionally
+    const targetByInformal = {};
+    for (const d of allTargetOccurrences) {
+        const key = groupKey(d.informal, d.group);
+        if (!targetByInformal[key]) targetByInformal[key] = [];
+        targetByInformal[key].push(d);
     }
 
     const informalAssignCursor = {};
     const replacementSchedule = [];
     for (const ep of globalEngPronouns) {
-        const key = ep.informal.toLowerCase();
-        const available = dutchByInformal[key] || [];
+        const key = groupKey(ep.informal, ep.group);
+        const available = targetByInformal[key] || [];
         const cursor = informalAssignCursor[key] || 0;
         if (cursor < available.length) {
             replacementSchedule.push({ occ: available[cursor], formalWord: ep.formalWord, engWord: ep.engWord });
             informalAssignCursor[key] = cursor + 1;
         } else {
-            if (debug) console.debug(`No Dutch occurrence left for English "${ep.engWord}" → "${ep.informal}"`);
+            if (debug) console.debug(`No target occurrence left for English "${ep.engWord}" → "${ep.informal}"`);
         }
     }
 
-    // 1e. Apply scheduled replacements to dutchFull in reverse order (to preserve offsets)
+    // 1e. Apply scheduled replacements to targetFull in reverse order (to preserve offsets)
     replacementSchedule.sort((a, b) => b.occ.matchIndex - a.occ.matchIndex);
     for (const { occ, formalWord } of replacementSchedule) {
-        const precedingText = dutchFull.slice(0, occ.matchIndex);
+        const precedingText = targetFull.slice(0, occ.matchIndex);
         const informalFound = occ.matchText.match(new RegExp(`^${escapeRegex(occ.informal)}`, 'i'))[0];
         const isCap = isAtSentenceStart(precedingText) ||
             (informalFound[0] !== informalFound[0].toLowerCase() &&
-             informalFound[0] === informalFound[0].toUpperCase());
+                informalFound[0] === informalFound[0].toUpperCase());
         const replacementFinal = isCap
             ? formalWord.charAt(0).toUpperCase() + formalWord.slice(1)
             : formalWord;
@@ -1394,16 +1531,16 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
         markerReplacements.push({ marker, replacement: replacementFinal + occ.punct });
         markerIndex++;
 
-        dutchFull = dutchFull.slice(0, occ.matchIndex) + marker + occ.space + dutchFull.slice(occ.matchIndex + occ.matchText.length);
+        targetFull = targetFull.slice(0, occ.matchIndex) + marker + occ.space + targetFull.slice(occ.matchIndex + occ.matchText.length);
     }
 
-    // 1f. Re-split dutchFull back into sentences and push to updatedSentences
-    const resplit = [...dutchFull.matchAll(sentenceSplitRegex)].filter(m => m[1].trim() || m[2].trim());
+    // 1f. Re-split targetFull back into sentences and push to updatedSentences
+    const resplit = [...targetFull.matchAll(sentenceSplitRegex)].filter(m => m[1].trim() || m[2].trim());
     const resplitSentences = resplit.map(m => m[1] + m[2]);
-    if (resplitSentences.length === dutchSentences.length) {
+    if (resplitSentences.length === targetSentences.length) {
         for (const s of resplitSentences) updatedSentences.push(s);
     } else {
-        updatedSentences.push(dutchFull);
+        updatedSentences.push(targetFull);
     }
 
     // === Step 2: Apply all marker replacements ===
@@ -1415,7 +1552,7 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
     // === Step 3b: Extra pass ONLY when formal mode is active ===
     if (formal === true) {
         // Anything still left over here is almost always reflexive, subject, or object use
-        // with no direct English counterpart. Default to "you" → "u" mapping.
+        // with no direct English counterpart. Default to the "you" mapping first.
         const sortedPool = [...validReplacements].sort((a, b) => {
             const aIsYou = /^you$/i.test(a[0]) ? 0 : 1;
             const bIsYou = /^you$/i.test(b[0]) ? 0 : 1;
@@ -1452,51 +1589,107 @@ function replaceVerbInTranslation(english, dutch, replaceVerbs, debug = true, fo
         );
     }
 
-    // === Step 4: Polite word insertion (HTML-safe) ===
+    // === Step 4: Polite word insertion (HTML-safe, language-aware) ===
     const politeEntry = replaceVerbs.find(entry =>
         Array.isArray(entry) && entry.length === 2 && /please/i.test(entry[0])
     );
 
     if (politeEntry) {
-        if (engSentences.length !== dutchSentences.length) {
-            if (debug) console.debug("Skipping polite word insertion because sentence counts differ.");
-        } else {
-            const politeEnglish = politeEntry[0].trim();
-            const politeTarget = politeEntry[1].trim();
-            const finalEngSentences = engSentences;
-            const finalDutchSentences = [...finalResult.matchAll(sentenceSplitRegex)]
-                .filter(m => m[1].trim() || m[2].trim())
-                .map(m => m[1] + m[2]);
+        const politeRules = getPoliteRules(locale);
+        if (debug) console.debug(`Polite rules for locale "${locale}":`, politeRules ? 'found' : 'none, using default');
 
-            for (let i = 0; i < finalEngSentences.length; i++) {
-                if (new RegExp(`\\b${escapeRegex(politeEnglish)}\\b`, 'i').test(finalEngSentences[i])) {
-                    let sentence = finalDutchSentences[i];
+        const politeEnglish = politeEntry[0].trim();
+        const politeTarget = politeEntry[1].trim();
+        const politeEnRegex = new RegExp(`\\b${escapeRegex(politeEnglish)}\\b`, 'i');
+        const politeTgtRegex = new RegExp(`\\b${escapeRegex(politeTarget)}\\b`, 'i');
 
-                    if (new RegExp(`\\b${escapeRegex(politeTarget)}\\b`, 'i').test(sentence)) continue;
+        // Insert the polite word into one fragment (a sentence or a clause).
+        // atSentenceStart: the fragment starts a sentence (affects capitalisation).
+        const insertPolite = (fragment, atSentenceStart) => {
+            const htmlTagPattern = /^(\s*<[^>]+>\s*)+/;
+            const match = fragment.match(htmlTagPattern);
+            const insertPos = match ? match[0].length : 0;
 
-                    const htmlTagPattern = /^(\s*<[^>]+>\s*)+/;
-                    const match = sentence.match(htmlTagPattern);
-                    const insertPos = match ? match[0].length : 0;
+            const leadingTags = fragment.slice(0, insertPos);
+            const trailingWs = fragment.match(/\s*$/)[0];   // keep the separator
+            const textPart = fragment.slice(insertPos).trim();
+            const words = textPart.split(/\s+/);
+            if (words.length === 0 || words[0] === "") return fragment;
 
-                    const leadingTags = sentence.slice(0, insertPos);
-                    const textPart = sentence.slice(insertPos).trim();
-                    const words = textPart.split(/\s+/);
-
-                    if (words.length > 0) {
-                        let insertAfterIndex = 0;
-                        if (words.length > 1 && words[1].toLowerCase() === "het") {
-                            insertAfterIndex = 1;
-                        }
-                        words.splice(insertAfterIndex + 1, 0, politeTarget);
-                        sentence = leadingTags + words.join(" ");
+            if (politeRules && isInfinitiveConstruction(words, politeRules)) {
+                // Verb at the end → polite word goes first
+                if (atSentenceStart) {
+                    const target = politeTarget.charAt(0).toUpperCase() + politeTarget.slice(1);
+                    const firstClean = cleanWord(words[0]).toLowerCase();
+                    // Only lowercase function words; German nouns and "Sie/Ihre" keep their capital
+                    if (politeRules.starters.has(firstClean) && !politeRules.keepCase.has(firstClean)) {
+                        words[0] = words[0].replace(/\p{L}/u, c => c.toLowerCase());
                     }
-
-                    finalDutchSentences[i] = sentence;
-                    if (debug) console.debug(`Inserted "${politeTarget}" in sentence ${i + 1}:`, sentence);
+                    words.unshift(target);
+                } else {
+                    words.unshift(politeTarget);
                 }
+            } else {
+                // Imperative (or unknown language): after the first word
+                let insertAfterIndex = 0;
+                if (politeRules && words.length > 1 &&
+                    politeRules.skipAfterVerb.has(cleanWord(words[1]).toLowerCase())) {
+                    insertAfterIndex = 1;
+                }
+                words.splice(insertAfterIndex + 1, 0, politeTarget);
             }
+            return leadingTags + words.join(" ") + trailingWs;
+        };
 
-            finalResult = finalDutchSentences.join("");
+        const tgtSentencesNow = splitWith(finalResult, fullStopSplitRegex);
+
+        if (tgtSentencesNow.length === tgtFullSentences.length) {
+            // Preferred: per aligned sentence group, then per clause inside that group
+            for (const g of alignment.groups) {
+                if (g.eng.length === 0 || g.tgt.length === 0) continue;
+                const engText = g.eng.map(k => engFullSentences[k]).join("");
+                const tgtText = g.tgt.map(k => tgtSentencesNow[k]).join("");
+                if (!politeEnRegex.test(engText)) continue;
+                if (politeTgtRegex.test(tgtText)) continue;   // already there
+
+                const engFrags = splitWith(engText, sentenceSplitRegex);
+                const tgtFrags = splitWith(tgtText, sentenceSplitRegex);
+                const engIdx = Math.max(0, engFrags.findIndex(fr => politeEnRegex.test(fr)));
+
+                let idx;
+                if (engFrags.length === tgtFrags.length) {
+                    idx = engIdx;                                  // clauses line up
+                } else if (engIdx === engFrags.length - 1) {
+                    idx = tgtFrags.length - 1;                     // "please" in last English clause
+                } else {
+                    idx = 0;                                       // otherwise: start of the group
+                }
+
+                const atStart = isAtSentenceStart(tgtFrags.slice(0, idx).join(""));
+                tgtFrags[idx] = insertPolite(tgtFrags[idx], atStart);
+                const newSentences = splitWith(tgtFrags.join(""), fullStopSplitRegex);
+
+                // Write back: first sentence of the group gets the whole (new) group text
+                g.tgt.forEach((k, n) => { tgtSentencesNow[k] = n === 0 ? newSentences.join("") : ""; });
+                if (debug) console.debug(`Inserted "${politeTarget}" in group:`, tgtFrags.join(""));
+            }
+            finalResult = tgtSentencesNow.join("");
+
+        } else if (engSentences.length === targetSentences.length) {
+            // Fallback: fragment-level alignment from the comma heuristic
+            const finalTargetSentences = splitWith(finalResult, sentenceSplitRegex);
+            for (let i = 0; i < engSentences.length; i++) {
+                if (!politeEnRegex.test(engSentences[i])) continue;
+                if (finalTargetSentences[i] === undefined) continue;
+                if (politeTgtRegex.test(finalTargetSentences[i])) continue;
+                const before = finalTargetSentences.slice(0, i).join("");
+                finalTargetSentences[i] = insertPolite(finalTargetSentences[i], isAtSentenceStart(before));
+                if (debug) console.debug(`Inserted "${politeTarget}" in fragment ${i + 1}:`, finalTargetSentences[i]);
+            }
+            finalResult = finalTargetSentences.join("");
+
+        } else {
+            if (debug) console.debug("Skipping polite word insertion because sentence counts differ.");
         }
     } else {
         if (debug) console.debug("No polite word mapping found in replaceVerbs, skipping polite insertion.");
@@ -2112,11 +2305,430 @@ function oldnormalizeText(text) {
         .trim();
 }
 
+// SNELHEID: de glossary-Map wordt een keer opgebouwd en daarna hergebruikt.
+// Voorheen werd hij voor elke regel twee keer opnieuw gebouwd en gesorteerd
+// (in validate en in mark_preview). Sorteren is niet nodig: er wordt alleen
+// met .get() in gezocht.
+// VERVANGT de bestaande createNewGlossArray.
+var glossMapCache = new WeakMap();
 
+function createNewGlossArray(gloss) {
+    // aantal entries: wordt de glossary aangevuld, dan bouwen we de Map opnieuw
+    const count = Array.isArray(gloss) ? gloss.length : Object.keys(gloss).length;
+    const cached = glossMapCache.get(gloss);
+    if (cached && cached.count === count) return cached.map;
 
+    const entries = Object.values(gloss);
+    const map = new Map(entries.map(entry => [entry.key, entry.value]));
+    glossMapCache.set(gloss, { map, count });
+    return map;
+}
 
+// ─── Voortgang: balk en spinner ──────────────────────────────
+// De balk moet blijven: checkglossary (glossaryQaSweep) wacht tot
+// .indeterminate-progress-bar weg is voordat het begint.
+var validateRunning = 0;   // controles waarvan de regels nog bezig zijn
+var validateBars = 0;      // controles waarvan de historie nog binnenkomt
 
+function showValidateProgress() {
+    validateRunning++;
+    if (validateBars === 0) fetchQueue.done = fetchQueue.hits429 = 0;
+    validateBars++;
+    let bar = document.querySelector(".indeterminate-progress-bar");
+    if (!bar) {
+        bar = document.createElement("div");
+        bar.className = "indeterminate-progress-bar";
+        const header = document.querySelector("header");
+        if (header) header.insertAdjacentElement("afterend", bar);
+        else document.body.prepend(bar);
+    }
+    // binnenste div opnieuw maken, anders start de animatie niet
+    const inner = document.createElement("div");
+    inner.className = "indeterminate-progress-bar__progress";
+    bar.replaceChildren(inner);
+    bar.style.display = "block";
+
+    // alleen bij de eerste controle, anders komen er twee spinners over elkaar
+    if (validateRunning === 1 && typeof showTranslationSpinner === "function") {
+        showTranslationSpinner(__("Checking the page…"));
+    }
+}
+
+function hideValidateSpinner() {
+    validateRunning--;
+    if (validateRunning > 0) return;   // er loopt nog een andere controle
+    if (typeof hideTranslationSpinner === "function") hideTranslationSpinner();
+}
+
+function hideValidateBar() {
+    validateBars--;
+    if (validateBars > 0) return;
+    const bar = document.querySelector(".indeterminate-progress-bar");
+    if (bar) bar.style.display = "none";
+}
+
+// Stap 1: regels klaar (kleuren, percentages)  -> spinner weg
+// Stap 2: alle fetchOld-verzoeken binnen       -> balk weg (hooguit 3 minuten)
+async function finishValidateProgress(tasks, started) {
+    const sec = () => ((Date.now() - started) / 1000).toFixed(1) + " s";
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+    try {
+        const all = Promise.allSettled(tasks).then(results => {
+            for (const r of results) {
+                if (r.status === "rejected") console.error("validatePage:", r.reason);
+            }
+            return true;
+        });
+        // hooguit 10 seconden, zodat een hangende regel de spinner niet vasthoudt
+        const ready = await Promise.race([all, pause(10000)]);
+        console.info("[validatePage] regels klaar na " + sec() + (ready ? "" : " (niet alle regels hebben zich afgemeld!)"));
+    } finally {
+        hideValidateSpinner();
+    }
+    try {
+        while ((currentIndex.gating > 0 || fetchQueue.active > 0 || fetchQueue.waiting.length > 0) && Date.now() - started < 180000) {
+            await pause(250);
+        }
+        console.info("[validatePage] historie klaar na " + sec() + ": " + fetchQueue.done + " verzoeken, " + currentIndex.skipped + " overgeslagen (geen current), "
+            + fetchQueue.hits429 + " keer 429, nog open: " + (fetchQueue.active + fetchQueue.waiting.length));
+    } finally {
+        hideValidateBar();
+    }
+}
+
+// VERVANGT de bestaande validatePage.
 async function validatePage(language, showHistory, locale, showDiff, DefGlossary) {
+    const tasks = [];
+    const started = Date.now();
+    showValidateProgress();
+    // zelfde voorwaarde als in updateStyle
+    if (showHistory == true) startCurrentIndex();
+    else currentIndex.promise = null;
+    try {
+        // even ademruimte, zodat de browser de spinner kan tekenen
+        await new Promise(resolve => setTimeout(resolve, 50));
+        await validatePageRows(language, showHistory, locale, showDiff, DefGlossary, tasks);
+    } finally {
+        finishValidateProgress(tasks, started);   // bewust zonder await
+    }
+}
+
+// De eigenlijke controle, wordt alleen door validatePage aangeroepen.
+async function validatePageRows(language, showHistory, locale, showDiff, DefGlossary, tasks) {
+    // This function checks the quality of the current translations
+    // added timer to slow down the proces of fetching data
+    // without it we get 429 errors when fetching old records
+    var translation;
+    var prev_trans;
+    var rowcount = 0;
+    var checkbox;
+    var my_line_counter;
+    var myGlotDictStat;
+    var newurl;
+    var old_status;
+    let formal = checkFormal(false);
+    var myglossary = ""
+    glossMapCache = new WeakMap();   // SNELHEID: begin elke controle met een verse glossary-cache
+    if (formal == true) {
+        DefGlossary == false
+        myglossary = glossary1
+    }
+    else {
+        DefGlossary == true
+        myglossary = glossary
+    }
+
+    // 12-06-2021 PSS added project to url so the proper project is used for finding old translations
+    let f = document.getElementsByClassName("breadcrumb");
+    if (f[0] != null) {
+        if (typeof f[0].firstChild != 'undefined') {
+            let url = f[0].firstChild.baseURI;
+            newurl = url.split("?")[0];
+        }
+        else {
+            let url = ""
+            newurl = ""
+        }
+    }
+    else {
+        let url = ""
+        newurl = ""
+    }
+    var divProjects = document.querySelector("div.projects");
+    // We need to set the priority column only to visible if we are in the project 
+    // PSS divProjects can be present but trhead is empty if it is not a project
+    var tr = document.getElementById("translations");
+    // 18-10-2022 Fix for issue #253 table header wrong within tab discussions
+    var discussion = checkDiscussion();
+    if (!discussion) {
+        if (tr != null) {
+            trhead = tr.tHead.children[0]
+            // 26-06-2021 PSS set  the visibillity of the Priority column back to open
+            trprio = trhead.children[1];
+            trprio.style.display = "table-cell";
+            trprio.innerHTML = "Qual";
+            var all_col = document.getElementsByClassName("priority");
+            for (var i = 0; i < all_col.length; i++) {
+                all_col[i].style.display = "table-cell";
+            }
+        }
+    }
+
+    myGlotDictStat = await set_glotdict_style();
+
+    // 2. Determine timeout based on result
+    let timeout = 0;
+    if (myGlotDictStat) {
+        timeout = 1000; // or 50, 200, etc.
+    }
+    else {
+        timeout = 0
+    }
+
+    // 3. Wait for that timeout
+    await sleep(timeout);
+
+    // 4. Now run your loop
+
+    // SNELHEID: eerst ALLE teksten lezen, daarna pas de regels aanpassen.
+    // innerText lezen na een wijziging dwingt de browser de hele tabel opnieuw
+    // te berekenen; nu gebeurt dat een keer in plaats van voor elke regel.
+    // De teksten worden niet getrimd, spaties blijven bestaan.
+    const editorPanels = document.querySelectorAll("tr.editor div.editor-panel__left div.panel-content");
+    const rowTexts = [];
+    for (const panel of editorPanels) {
+        const textarea = panel.querySelector("textarea.foreign-text");
+        const commentElem = panel.querySelector(".source-details__comment p");
+        rowTexts.push({
+            original: panel.querySelector("span.original-raw").innerText,
+            translation: textarea.innerText != "" ? textarea.innerText : textarea.textContent,
+            comment: commentElem != null ? commentElem.innerText : null
+        });
+    }
+
+
+    for (let e of editorPanels) {
+        // setTimeout(async function() {
+        rowcount++
+        const rowText = rowTexts[rowcount - 1];
+        let original = rowText.original;
+        let textareaElem = e.querySelector("textarea.foreign-text");
+        let rowId = textareaElem.parentElement.parentElement.parentElement
+            .parentElement.parentElement.parentElement.parentElement.getAttribute("row");
+
+        // we need to fetch the status of the record to pass on
+        let preview = document.querySelector("#preview-" + rowId)
+        old_status = document.querySelector("#preview-" + rowId);
+        /// checkbox = old_status.querySelector('input[type="checkbox"]'
+        if (old_status != null) {
+            checkbox = old_status.getElementsByClassName("checkbox")
+            glossary_word = old_status.getElementsByClassName("glossary-word")
+        }
+        if (checkbox[0] != null) {
+
+            my_line_counter = checkbox[0].querySelector("div.line-counter");
+
+            if (glossary_word.length != 0) {
+                checkbox[0].style.background = "LightSteelBlue";
+                checkbox[0].title = "Has glossary word";
+            }
+
+            if (my_line_counter == null) {
+                // Build <div class="line-counter"><span class="text-line-counter">rowcount</span></div>
+                const counterDiv = document.createElement("div");
+                counterDiv.className = "line-counter";
+
+                const counterSpan = document.createElement("span");
+                counterSpan.className = "text-line-counter";
+                counterSpan.innerText = rowcount;          // dynamic value, set safely
+
+                counterDiv.appendChild(counterSpan);
+                checkbox[0].insertBefore(counterDiv, checkbox[0].firstChild);  // = 'afterbegin'
+            }
+        }
+        else {
+            // if not a PTE it must be put in a different checkbox
+            if (old_status != null) {
+                let mycheckbox = old_status.getElementsByClassName("myCheckBox");
+
+                if (mycheckbox[0]) {
+                    // zelfde dubbel-invoeg-guard als de PTE-tak
+                    let my_line_counter = mycheckbox[0].querySelector("div.line-counter");
+
+                    if (my_line_counter == null) {
+                        const counterDiv = document.createElement("div");
+                        counterDiv.className = "line-counter";
+
+                        const counterSpan = document.createElement("span");
+                        counterSpan.className = "text-line-counter";
+                        counterSpan.innerText = rowcount;
+
+                        counterDiv.appendChild(counterSpan);
+                        mycheckbox[0].insertBefore(counterDiv, mycheckbox[0].firstChild);
+                    }
+
+                    if (glossary_word.length != 0) {
+                        mycheckbox[0].style.background = "LightSteelBlue";
+                        mycheckbox[0].title = "Has glossary word";
+                    }
+                }
+            }
+        }
+        let element = e.querySelector(".source-details__comment");
+        let toTranslate = false;
+        let showName = false;
+        if (element != null) {
+            // Fetch the comment with name
+            let comment = rowText.comment;
+            if (comment != null) {
+                toTranslate = checkComments(comment.trim());
+            }
+            else {
+                toTranslate = true;
+            }
+        }
+        else {
+            toTranslate = true;
+        }
+        if (toTranslate == false) {
+            showName = true;
+        }
+        else {
+            showName = false;
+        }
+        translation = rowText.translation;
+        if (showName == true) {
+            // We need to check if the translation is exactly the same as the original
+            nameDiff = isExactlyEqual(original, translation)
+            if (nameDiff == true) {
+                // we are equal
+                nameDiff = false;
+            }
+            else {
+                nameDiff = true
+            }
+        }
+        else {
+            // it is not a name, so we do not show the label
+            nameDiff = false;
+        }
+
+        var result = validate(language, original, translation, locale, false, rowId, false, DefGlossary);
+        let record = e.previousSibling.previousSibling.previousSibling
+        // this is the start of validation, so no prev_trans is present      
+        prev_trans = translation
+        // PSS this is the one with orange
+        tasks.push(updateStyle(textareaElem, result, newurl, showHistory, showName, nameDiff, rowId, record, false, false, translation, [], prev_trans, old_status, showDiff));
+        tasks.push(mark_preview(preview, result.toolTip, textareaElem.textContent, rowId, false));
+        //}, waiting);
+        if (rowcount == 1) {
+            mytextarea = e.getElementsByClassName('foreign-text')
+
+            // 30-06-2021 PSS set fetch status from local storage
+            chrome.storage.local.set({ "noOldTrans": "False" }, function () {
+            });
+        }
+    }
+}
+
+// fetchOld: hooguit 5 verzoeken tegelijk, en bij een 429 wachten en opnieuw proberen.
+// Elke regel wordt nog steeds gecontroleerd.
+// In fetchOld alleen   fetch(url, { headers })   vervangen door   fetchQueued(url, { headers })
+const fetchQueue = { active: 0, waiting: [], max: 5, pausedUntil: 0, done: 0, hits429: 0 };
+
+// Een verzoek haalt ALLE current records van het project op (GlotPress-export).
+// Regels zonder current record hoeven daarna niet los opgehaald te worden.
+// Lukt de export niet, dan wordt elke regel gewoon opgehaald zoals voorheen.
+const currentIndex = { promise: null, pageTexts: new Map(), gating: 0, skipped: 0 };
+
+// Alleen om originelen te vergelijken; de vertalingen zelf blijven ongewijzigd.
+function normalizeOriginal(text) {
+    let result = String(text);
+    if (result.includes("&")) {
+        const decoder = document.createElement("textarea");
+        decoder.innerHTML = result;
+        result = decoder.value;
+    }
+    return result.replace(/\s+/g, " ").trim();
+}
+
+function startCurrentIndex() {
+    currentIndex.skipped = 0;
+    currentIndex.pageTexts = new Map();
+    for (const editor of document.querySelectorAll("tr.editor[row]")) {
+        const raw = editor.querySelector("span.original-raw");
+        if (raw) currentIndex.pageTexts.set(editor.getAttribute("row").split("-")[0], normalizeOriginal(raw.textContent));
+    }
+    const base = (window.location.origin + window.location.pathname).replace(/\/+$/, "");
+    const url = base + "/export-translations/?filters%5Bstatus%5D=current&format=json";
+    currentIndex.promise = (async () => {
+        try {
+            const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20000) });
+            if (!response.ok) throw new Error("status " + response.status);
+            const data = await response.json();
+            if (data === null || typeof data !== "object") throw new Error("geen geldige export");
+            const current = new Set();
+            for (const [key, value] of Object.entries(data)) {
+                if (!value || Object.values(value).length === 0) continue;       // geen vertaling
+                current.add(normalizeOriginal(key.split("\u0004").pop()));       // context weglaten
+            }
+            console.info("[validatePage] export: " + current.size + " current records in het project");
+            return current;
+        } catch (error) {
+            console.warn("[validatePage] export niet gelukt, elke regel wordt los opgehaald:", error.message);
+            return null;
+        }
+    })();
+}
+
+// true = zeker geen current record, ophalen is niet nodig. Bij twijfel false.
+async function hasNoCurrent(url) {
+    if (validateBars === 0 || !currentIndex.promise) return false;   // alleen tijdens de paginacontrole
+    const match = url.match(/original_id(?:%5D|\])=(\d+)/i);
+    const original = match && currentIndex.pageTexts.get(match[1]);
+    if (!original) return false;
+    currentIndex.gating++;
+    try {
+        const current = await currentIndex.promise;
+        return current !== null && !current.has(original);
+    } finally {
+        currentIndex.gating--;
+    }
+}
+
+async function fetchQueued(url, options, maxRetries = 4) {
+    if (await hasNoCurrent(url)) {
+        currentIndex.skipped++;
+        return new Response("");   // fetchOld vindt hierin geen tabel en stopt
+    }
+    if (fetchQueue.active >= fetchQueue.max) {
+        await new Promise(resolve => fetchQueue.waiting.push(resolve));   // plek wordt doorgegeven
+    } else {
+        fetchQueue.active++;
+    }
+    try {
+        for (let attempt = 0; ; attempt++) {
+            let pause;
+            while ((pause = fetchQueue.pausedUntil - Date.now()) > 0) {
+                await new Promise(resolve => setTimeout(resolve, pause));
+            }
+            const response = await fetch(url, { ...options, signal: AbortSignal.timeout(20000) });   // een hangend verzoek stopt na 20 s
+            if (response.status !== 429 || attempt >= maxRetries) return response;
+            fetchQueue.hits429++;
+            // 429: alle verzoeken even pauzeren (Retry-After, anders 2, 4, 8, 16 seconden)
+            const retryAfter = Number(response.headers.get("Retry-After"));
+            const wait = retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt;
+            fetchQueue.pausedUntil = Math.max(fetchQueue.pausedUntil, Date.now() + wait);
+        }
+    } finally {
+        fetchQueue.done++;
+        const next = fetchQueue.waiting.shift();
+        if (next) next();
+        else fetchQueue.active--;
+    }
+}
+
+async function oldValidatePage(language, showHistory, locale, showDiff, DefGlossary) {
     // This function checks the quality of the current translations
     // added timer to slow down the proces of fetching data
     // without it we get 429 errors when fetching old records

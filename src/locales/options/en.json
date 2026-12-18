@@ -154,5 +154,6 @@
   "Glossary check: problems found": "Glossary check: problems found",
   "%1$s of %2$s checked rows have missing glossary terms — %3$s selected": "%1$s of %2$s checked rows have missing glossary terms — %3$s selected",
   "Note for the bulk request (you can edit it)": "Note for the bulk request (you can edit it)",
-  "Regenerate": "Regenerate"
+  "Regenerate": "Regenerate",
+  "Disable validation": "Disable validation"
 }

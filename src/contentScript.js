@@ -65,6 +65,7 @@ var errorstate = "OK";
 var locale = checkLocale();
 var showGlosLine;
 var parrotActive;
+var nameDiff = false;
 
 function getGlossaryUpdateContainer() {
     let container = document.getElementById("glossary-update-container");
@@ -488,7 +489,10 @@ async function startFullScript(textarea) {
 }
 
 function doValidation() {
-    chrome.storage.local.get(["showHistory", "destlang", "showTransDiff", "DefGlossary"], function (data) {
+    chrome.storage.local.get(["showHistory", "destlang", "showTransDiff", "DefGlossary", "disableValidation"], function (data) {
+        if (data.disableValidation === true) {
+            return;
+        }
         if (data.showHistory != "null") {
             let locale = checkLocale();
             validatePage(data.destlang, data.showHistory, locale, data.showTransDiff, data.DefGlossary);
@@ -688,7 +692,7 @@ document.addEventListener("keydown", async function (event) {
                         const currentLocale = checkLocale().toUpperCase();   // of de locale-var die hier al bestaat
                         const postTranslationReplace = getReplaceForLocale(data.postTranslationReplace, currentLocale);
                         const preTranslationReplace  = getReplaceForLocale(data.preTranslationReplace,  currentLocale);
-                        result = populateWithLocal(data.apikey, data.apikeyDeepl, data.apikeyDeepSeek, data.apikeyMicrosoft, data.transsel, data.destlang, postTranslationReplace, preTranslationReplace, formal, convertToLow, data.DeeplFree);
+                        result = populateWithLocal(data.apikey, data.apikeyDeepl, data.apikeyDeepSeek, data.apikeyMicrosoft, data.apikeyMistral,data.transsel, data.destlang, postTranslationReplace, preTranslationReplace, formal, convertToLow, data.DeeplFree);
                     } else { messageBox("error", "You need to set the translator API"); }
                 } else { messageBox("error", "You need to set the parameter for Destination language"); }
             } else { messageBox("error", "For " + data.transsel + " no apikey is set!"); }
@@ -1391,7 +1395,7 @@ function tmTransClicked(event) {
 
 function localTransClicked(event) {
     if (event) event.preventDefault();
-    chrome.storage.local.get(["apikey", "apikeyDeepl", "apikeyDeepSeek", "apikeyTranslateio", "apikeyMicrosoft", "apikeygroq", "apikeyOpenAI", "apikeyOpenRouter", "apikeyMistral", "apikeyClaude", "apikeyOllama", "apikeyLingvanex", "apikeyGemini", "apikeyNLP", "OpenRouterSelect", "GeminiSelect", "groqSelect", "GeminiPrompt", "GeminiModel", "LocalOllama", "OpenAIPrompt", "ClaudePrompt", "OpenAISelect", "MistralSelect", "OpenAITone", "OpenAItemp", "transsel", "destlang", "postTranslationReplace", "preTranslationReplace", "convertToLower", "DeeplFree", "spellCheckIgnore", "ForceFormal", "OpenAiGloss", "ClaudModel", "ollamaModel", "ollamaPrompt", "LMStudioWait","apikeylara_accessKeyId","lara_accessKeySecret"], function (data) {
+    chrome.storage.local.get(["apikey", "apikeyDeepl", "apikeyDeepSeek", "apikeyTranslateio", "apikeyMicrosoft", "apikeygroq", "apikeyOpenAI", "apikeyOpenRouter", "apikeyMistral", "apikeyClaude", "apikeyOllama", "apikeyLingvanex", "apikeyGemini", "apikeyNLP", "OpenRouterSelect", "GeminiSelect", "groqSelect", "GeminiPrompt", "GeminiModel", "LocalOllama", "OpenAIPrompt", "ClaudePrompt", "OpenAISelect", "MistralSelect", "OpenAITone", "OpenAItemp", "transsel", "destlang", "postTranslationReplace", "preTranslationReplace", "convertToLower", "DeeplFree", "DeeplWait", "spellCheckIgnore", "ForceFormal", "OpenAiGloss", "ClaudModel", "ollamaModel", "ollamaPrompt", "LMStudioWait","apikeylara_accessKeyId","lara_accessKeySecret"], function (data) {
         if (typeof data.apikey != "undefined" && data.apikey != "" && data.transsel == "google" || typeof data.apikeyClaude != 'undefined' && data.apikeyClaude != "" || typeof data.apikeyDeepl != "undefined" && data.apikeyDeepl != "" && data.transsel == "deepl" || typeof data.apikeyMicrosoft != "undefined" && data.apikeyMicrosoft != "" && data.transsel == "microsoft" || typeof data.apikeyOpenAI != "undefined" && data.apikeyOpenAI != "" && data.transsel == "OpenAI" && data.OpenAISelect != 'undefined' || typeof data.apikeyOpenRouter != "undefined" && data.apikeyOpenRouter != "" || typeof data.apikeyDeepSeek != "undefined" && data.apikeyDeepSeek != "" && data.transsel == "deepseek" && data.OpenAISelect != 'undefined' || typeof data.apikeyTranslateio != "undefined" && data.apikeyTranslateio != "" && data.transsel == "translation_io" && data.OpenAISelect != 'undefined' || typeof data.apikeyOpenRouter != "undefined" && data.apikeyOpenRouter != "" && data.OpenRouterSelect != 'undefined') {
             if (data.destlang != "undefined" && data.destlang != null && data.destlang != "") {
                 if (data.transsel != "undefined") {
@@ -1401,8 +1405,9 @@ function localTransClicked(event) {
                     //console.debug("keys:",data.apikeylara_accessKeyId,data.lara_accessKeySecret)
                     const currentLocale = checkLocale().toUpperCase();   // of de locale-var die hier al bestaat
                     const postTranslationReplace = getReplaceForLocale(data.postTranslationReplace, currentLocale);
-                    const preTranslationReplace  = getReplaceForLocale(data.preTranslationReplace,  currentLocale);
-                    result = populateWithLocal(data.apikey, data.apikeyDeepl, data.apikeyDeepSeek, data.apikeyMicrosoft, data.transsel, data.destlang, postTranslationReplace, preTranslationReplace, formal, convertToLow, data.DeeplFree, data.apikeyOpenAI, data.OpenAIPrompt, data.OpenAISelect, data.OpenAITone, OpenAItemp, data.apikeyClaude, data.ClaudePrompt, data.OpenAiGloss, data.ClaudModel, data.apikeyOllama, data.LocalOllama, data.ollamaModel, data.ollamaPrompt, data.apikeyLingvanex, data.apikeyGemini, data.GeminiSelect, data.GeminiPrompt, data.LMStudioWait, data.apikeyNLP, data.apikeyOpenRouter, data.OpenRouterSelect,data.apikeygroq, data.grogSelect, data.apikeylara_accessKeyId, data.lara_accessKeySecret);
+                    const preTranslationReplace = getReplaceForLocale(data.preTranslationReplace, currentLocale);
+
+                    result = populateWithLocal(data.apikey, data.apikeyDeepl, data.apikeyDeepSeek, data.apikeyMicrosoft, data.apikeyMistral, data.transsel, data.destlang, postTranslationReplace, preTranslationReplace, formal, convertToLow, data.DeeplFree, data.apikeyOpenAI, data.OpenAIPrompt, data.OpenAISelect, data.OpenAITone, OpenAItemp, data.apikeyClaude, data.ClaudePrompt, data.OpenAiGloss, data.ClaudModel, data.apikeyOllama, data.LocalOllama, data.ollamaModel, data.ollamaPrompt, data.apikeyLingvanex, data.apikeyGemini, data.GeminiSelect, data.GeminiPrompt, data.LMStudioWait, data.apikeyNLP, data.apikeyOpenRouter, data.OpenRouterSelect, data.apikeygroq, data.grogSelect, data.MistralSelect, data.apikeylara_accessKeyId, data.lara_accessKeySecret, data.DeeplWait);
 
                 } else { messageBox("error", "You need to set the translator API"); }
             } else { messageBox("error", "You need to set the parameter for Destination language"); }
@@ -1591,7 +1596,7 @@ async function loadGlossaries() {
             defaultRecords.length === 0 ||
             formalRecords.length === 0
         ) {
-            console.warn(
+            console.debug(
                 "WPGlossary incomplete: default:",
                 defaultRecords.length,
                 "formal:",
@@ -3099,61 +3104,161 @@ function createNewGlossArray(gloss) {
 // NOTE: The large unreachable legacy block that used to live below the
 // early return has been removed entirely. The findAllMissingWords path
 // at the top IS the code that runs; the old span-walking loop was dead.
+// ---------------------------------------------------------------------------
+// Controle op aan elkaar geschreven woorden ("kanSUBRE",
+// "WooCommerceProductabonnementsaanbieding").
+// Twee signalen:
+//  1. Een merk-/productnaam uit het origineel (woord met een hoofdletter na de
+//     eerste letter, zoals "WooCommerce", "SUBRE", "iPhone") of uit de
+//     negeerlijst zit vast aan andere letters. "WooCommerce-product" (koppelteken)
+//     en "SUBREs" (meervoud) zijn goed.
+//  2. Een kleine letter direct gevolgd door een hoofdletter ("kanSUBRE",
+//     "mijnWordPress") in een woord dat niet in het origineel staat.
+// Gewone lange samenstellingen ("productabonnementsaanbieding") worden niet gemeld.
+// Dit is geen volledige grammaticacontrole.
+// ---------------------------------------------------------------------------
+
+// Woorden die altijd als bekende naam gelden. Vul aan, of koppel hier de
+// negeerlijst van je addon aan.
+var GLUED_IGNORE_WORDS = [];
+// Toegestane achtervoegsels direct na een merknaam (meervoud/bezit).
+var GLUED_ALLOWED_SUFFIX = /^(s|es|en|e|'s|’s)$/;
+
+function _gluedCleanText(text) {
+    return String(text || "")
+        .replace(/<[^>]*>/g, " ")                              // HTML-tags
+        .replace(/&[a-z#0-9]+;/gi, " ")                        // entities
+        .replace(/https?:\/\/\S+|www\.\S+/gi, " ")             // URL's
+        .replace(/\S+@\S+\.\S+/g, " ")                         // e-mailadressen
+        .replace(/%(\d+\$)?[sdfu]|\{\{?[^}]*\}?\}|\[[^\]]*\]/g, " "); // placeholders, shortcodes
+}
+
+function _gluedTokens(text) {
+    return _gluedCleanText(text).match(/[\p{L}\p{N}_]+/gu) || [];
+}
+
+function findGluedWords(original, translation, extraIgnore) {
+    var result = [];
+    var seen = new Set();
+    var origTokens = _gluedTokens(original);
+    var origSet = new Set(origTokens);
+    var ignore = new Set([].concat(GLUED_IGNORE_WORDS, extraIgnore || []));
+
+    // Merknamen: hoofdletter na de eerste letter, plus de negeerlijst
+    var brands = new Set();
+    origTokens.forEach(function (w) {
+        if (w.length >= 2 && /^.+\p{Lu}/u.test(w) && !/^\p{N}+$/u.test(w)) brands.add(w);
+    });
+    ignore.forEach(function (w) { if (w && w.length >= 2) brands.add(w); });
+    // Langste namen eerst, zodat "WooCommerce" vóór "Woo" wordt geprobeerd
+    var brandList = Array.from(brands).sort(function (a, b) { return b.length - a.length; });
+
+    _gluedTokens(translation).forEach(function (word) {
+        if (seen.has(word) || origSet.has(word) || ignore.has(word)) return;
+        if (/^[\p{Lu}\p{N}_]+$/u.test(word)) return;            // alleen hoofdletters/cijfers (API, PHP8)
+
+        // Signaal 1: merknaam vast aan andere letters
+        for (var i = 0; i < brandList.length; i++) {
+            var b = brandList[i];
+            var pos = word.indexOf(b);
+            if (pos === -1 || word === b) continue;
+            var before = word.slice(0, pos);
+            var after  = word.slice(pos + b.length);
+            if (!before && GLUED_ALLOWED_SUFFIX.test(after)) break; // "SUBREs" is goed
+            var parts = [];
+            if (before) parts.push(before);
+            parts.push(b + (after ? "-" + after.charAt(0).toLowerCase() + after.slice(1) : ""));
+            seen.add(word);
+            result.push({ word: word, suggestion: parts.join(" "), reason: "brand", brand: b });
+            return;
+        }
+
+        // Signaal 2: kleine letter direct gevolgd door hoofdletter
+        if (/\p{Ll}\p{Lu}/u.test(word)) {
+            seen.add(word);
+            result.push({
+                word: word,
+                suggestion: word.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"),
+                reason: "camel"
+            });
+        }
+    });
+    return result;
+}
+
+function buildGluedTooltip(glued) {
+    if (!glued || glued.length === 0) return "";
+    var t = (typeof __ === "function") ? __ : function (s) { return s; };
+    var lines = [t("Please check the word(s) below, they seem to be written together:")];
+    glued.forEach(function (g) {
+        lines.push(g.word + " → " + g.suggestion + " (" + t("written together") + ")");
+    });
+    return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+
 function validate(language, original, translation, locale, showDiff, rowId, isPlural, DefGlossary) {
     var wordCount = 0, foundCount = 0, percent = 0, toolTip = "", newText = "";
     var spansPlural, spansSingular, spans, spansArray, glossWords;
     var missingTranslations = [];
-   
+    var gluedWords = [];
+    var empty = { wordCount: 0, foundCount: 0, percent: 100, toolTip: "", newText: "", gluedWords: [] };
 
     if (toBoolean(DefGlossary)) { myglossary = glossary; } else { myglossary = glossary1; }
-   // console.log('RAW gloss rows for search:',
-    //    JSON.stringify(Object.values(myglossary).filter(e => (e.key || '').toLowerCase() === 'search')));
     newGloss = createNewGlossArray(myglossary);
-    //console.debug("newGloss:",newGloss)
-    let isURL = isOnlyURL(original);
-    if (isURL) { return { wordCount: 0, foundCount: 0, percent: 100, toolTip: "", newText: "" }; }
 
-    if (myglossary.length == 0) { return { wordCount, foundCount, percent: 100, toolTip, newText }; }
+    let isURL = isOnlyURL(original);
+    if (isURL) { return empty; }
+
+    // Aan elkaar geschreven woorden: draait ook zonder glossarywoorden
+    gluedWords = findGluedWords(original, translation);
+    var gluedTip = buildGluedTooltip(gluedWords);
+
+    // Resultaat als er geen glossarycontrole mogelijk is: alleen de glued-check telt
+    function onlyGlued() {
+        return {
+            wordCount: 0, foundCount: 0,
+            percent: gluedWords.length ? 0 : 100,
+            toolTip: gluedTip, newText: "", gluedWords: gluedWords
+        };
+    }
+
+    if (myglossary.length == 0) { return onlyGlued(); }
 
     let markleftPanel = document.querySelector(`#editor-${rowId} .editor-panel__left`);
-    if (!markleftPanel) { return { wordCount: 0, foundCount: 0, percent: 100, toolTip: "", newText: "" }; }
+    if (!markleftPanel) { return onlyGlued(); }
 
     let pluralpresent = markleftPanel.querySelector(`.editor-panel__left .source-string__plural`);
     let singlepresent = markleftPanel.querySelector(`.editor-panel__left .source-string__singular`);
-    if (!singlepresent) { return { wordCount: 0, foundCount: 0, percent: 100, toolTip: "", newText: "" }; }
+    if (!singlepresent) { return onlyGlued(); }
 
-    let singularText = singlepresent.getElementsByClassName('original')[0];
-    if (pluralpresent) spansPlural  = pluralpresent.getElementsByClassName("glossary-word");
+    if (pluralpresent) spansPlural = pluralpresent.getElementsByClassName("glossary-word");
     spansSingular = singlepresent.getElementsByClassName("glossary-word");
     spans         = isPlural ? spansPlural : spansSingular;
 
-    if (!spans || spans.length === 0) {
-        return { wordCount: 0, foundCount: 0, percent: 100, toolTip: "", newText: "" };
-    }
+    if (!spans || spans.length === 0) { return onlyGlued(); }
 
     spansArray = Array.from(spans);
-    //console.debug("spansArray:",spansSingular)
     glossWords = createGlossArray(spansArray, newGloss);
-    //console.debug("glossWords:", glossWords)
-    //console.log(JSON.stringify(glossWords, null, 2));
     missingTranslations = findAllMissingWords(translation, glossWords, locale);
 
     if (missingTranslations.length != 0) {
-        if ((spans.length - missingTranslations.length) != 0) {
-            percent    = 100 - Math.round((missingTranslations.length * 100) / spans.length);
-            toolTip    = buildTooltipFromGlossaryArray(missingTranslations);
-            foundCount = spans.length - missingTranslations.length;
-        } else {
-            //console.debug("No glossary words found in translation",translation)
-            percent = 0; foundCount = 0;
-            toolTip   = buildTooltipFromGlossaryArray(missingTranslations); // ← add this
-        }
+        toolTip    = buildTooltipFromGlossaryArray(missingTranslations);
+        foundCount = spans.length - missingTranslations.length;
     } else {
-        percent    = 100;
         foundCount = spans.length;
     }
+
+    // Percentage: glossaryproblemen + aan elkaar geschreven woorden samen
+    var total    = spans.length + gluedWords.length;
+    var problems = missingTranslations.length + gluedWords.length;
+    percent = problems === 0 ? 100 : Math.max(0, 100 - Math.round((problems * 100) / total));
+
+    if (gluedTip) toolTip = toolTip ? toolTip + "\n\n" + gluedTip : gluedTip;
+
     wordCount = glossWords.length;
-    return { wordCount, foundCount, percent, toolTip, newText };
+    return { wordCount, foundCount, percent, toolTip, newText, gluedWords };
 }
 
 // ─── containsExactWord / containsVerbMultipleTimes / findWordPositions ─
@@ -3346,7 +3451,7 @@ async function fetchOld(checkElem, result, url, single, originalElem, row, rowId
     var mycurrent = current, rejected, waiting, fuzzy, curr, old = "", wait = "", rejc = "", fuz = "", translatorName = "";
     const headers = new Headers({ 'Content-Type': 'application/json', 'User-agent': 'Mozilla/4.0 Custom User Agent', 'Cache-Control': 'no-cache' });
 
-    fetch(url, { headers })
+    fetchQueued(url, { headers })
         .then(response => {
             if (!response.ok) {
                 throw new Error("fetchOld HTTP " + response.status);

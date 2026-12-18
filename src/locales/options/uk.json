@@ -138,5 +138,6 @@
   "Use local Ollama": "Використовувати локальний Ollama",
   "Save": "Зберегти",
   "Wiki documentation": "Документація вікі",
-  "View Changelog": "Переглянути журнал змін"
+  "View Changelog": "Переглянути журнал змін",
+  "Disable validation": "Вимкнути перевірку"
 }

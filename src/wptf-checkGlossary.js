@@ -6,6 +6,24 @@
  * as the glossary suggests. Glossary words WITHOUT a translation in the glossary
  * are ignored (not checked, not counted, not highlighted).
  *
+ * DATE FORMAT: every row is also checked for dates written in a format that is
+ * wrong for the locale (for nl: 2023.02.14 instead of 14-02-2023). Such rows
+ * show up in the same list and the same note as the glossary problems, with the
+ * correct form as suggestion. Also when the original has the same date (e.g. a
+ * changelog line "2023.02.14 - version 1.0.0"): the translation must still use
+ * the locale's format. Set per locale in LOCALES.dateFormat.
+ * The date check covers waiting, current and fuzzy rows (cfg.dateStatuses);
+ * the glossary check only waiting rows (cfg.statuses). Non-waiting rows show
+ * their status in the list, e.g. "[current]".
+ *
+ * WORDS RUN TOGETHER: rows are also checked for words that were written
+ * together by mistake, e.g. "kanSUBRE" or "WooCommerceProductabonnement...".
+ * Two signals: a brand/product name from the original (a word with capitals
+ * inside, like "WooCommerce" or "SUBRE") glued to other letters, or a capital
+ * in the middle of a word ("kanSUBRE") that the original doesn't have. Words
+ * from the addon's ignore list count as known names. Same rows as the date
+ * check (cfg.gluedStatuses). This is not a full grammar check.
+ *
  * FIRST QUESTION (before anything happens): "Batch" or "Row by row".
  *
  *   ROW BY ROW — the original behaviour. A second question asks "Create"
@@ -60,14 +78,61 @@ var DryRun = true;
 //
 //   exactTerms      : short terms that must match as a WHOLE word, not inside a
 //                     compound (e.g. "site" must not be found in "website").
+//   compoundHeads   : exact terms that may still START a compound word
+//                     ("site" in "sitebeheerder", never in "website").
 //   singular(word)  : reduce a word to a comparison stem, i.e. strip the plural.
 //   inflectionMatch : is `tok` an inflected form of candidate `cand`? Return
 //                     false to disable inflection tolerance for a language.
+//   dateFormat      : wrong date pattern + suggested correct form (optional).
+//   separableParticles, verbStem, participleInfix
+//                   : separable verbs ("voeg … toe" for "toevoegen"). Optional;
+//                     leave out for languages without them.
+//   phraseSkips     : extra source-word skips on top of SOURCE_PHRASE_SKIPS.
+// A locale WITHOUT an entry here gets NEUTRAL_LOCALE (basic checks only).
 // -----------------------------------------------------------------------------
 const LOCALES = {
     // Dutch — the calibrated default.
     nl: {
-        exactTerms: ['site', 'website', 'tab', 'log', 'content'],
+        // EXCEPTION LIST: glossary translations that must appear exactly as
+        // written (only a plural "s" is allowed). No inflection tolerance, so a
+        // look-alike is reported: "alt-tekst" for "alt-text". Add terms here.
+        exactTerms: ['site', 'website', 'tab', 'log', 'content', 'alt-text'],
+        // Exact terms that may be the FIRST part of a compound: "sitebeheerder",
+        // "websitebeheerder", "contentblok", "alt-textveld". Not "tab" (tabel)
+        // or "log" (logo, login, logisch): those would accept unrelated words.
+        compoundHeads: ['site', 'website', 'content', 'alt-text'],
+        compoundMinRest: 3,   // the part after the term must be at least this long
+        // Separable verbs: a glossary translation such as "toevoegen" or
+        // "aanpassen" is also accepted when the translation splits it:
+        // "Voeg een product toe", "Pas de instellingen aan", or uses the
+        // participle "toegevoegd" / "aangepast". Longest particles first.
+        separableParticles: ['terecht', 'samen', 'terug', 'door', 'over', 'voor', 'vast',
+            'aan', 'bij', 'mee', 'toe', 'uit', 'weg', 'af', 'in', 'na', 'om', 'op'],
+        // Stem of a verb, to recognise its forms: "voegen" -> "voeg",
+        // "passen" -> "pas", "stellen" -> "stel".
+        verbStem: (verb) => verb.replace(/en$/, '').replace(/(.)\1$/, '$1'),
+        // Word-family stems of a glossary translation. A word in the
+        // translation that CONTAINS one of these stems counts as a form of it,
+        // so a verb and its noun are interchangeable: "koppelen" also accepts
+        // "koppeling", "accountkoppeling", "gekoppelde", "koppel"; "koppeling"
+        // also accepts "koppelen". Stems shorter than 5 letters are not used
+        // (too many unrelated words would match).
+        wordStems: (w) => {
+            const out = [];
+            if (/ingen$/.test(w)) out.push(w.slice(0, -5));            // koppelingen -> koppel
+            else if (/ing$/.test(w)) out.push(w.slice(0, -3));         // koppeling   -> koppel
+            if (/en$/.test(w)) {
+                const stem = w.replace(/en$/, '').replace(/(.)\1$/, '$1');   // koppelen -> koppel
+                out.push(stem);
+                // Long vowel written double in a closed syllable: beheren -> beheer,
+                // repareren -> repareer. Only a single a/e/o/u between consonants.
+                const m = stem.match(/^(.*[^aeiou])([aeou])([^aeiouj])$/);
+                if (m) out.push(m[1] + m[2] + m[2] + m[3]);
+            }
+            return out.filter((s) => s.length >= 5);
+        },
+        // What comes between particle and verb in the participle: "toe|ge|voegd".
+        participleInfix: 'ge',
         singular: (w) => w.replace(/['’]?s$/, ''),   // drop trailing "s" / "'s"
         // Dutch inflects by suffix (beschikbaar~beschikbare, deactiveer~deactivering):
         // the candidate must be almost fully a prefix of the token.
@@ -77,7 +142,43 @@ const LOCALES = {
         },
         prefixLength: 4,   // min shared stem length before an inflected form counts
         stemSlack: 2,      // how many trailing chars an inflection may differ by
+        // Wrong date format: yyyy.mm.dd (2023.02.14). Correct for nl: dd-mm-jjjj.
+        // The look-arounds keep it from matching inside longer dotted numbers.
+        dateFormat: {
+            wrong: /(?<![\d.])(\d{4})\.(\d{1,2})\.(\d{1,2})(?!\.?\d)/g,
+            suggest: (m) => {
+                const [, y, mo, d] = m;
+                if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return null;  // not a date
+                return `${d.padStart(2, '0')}-${mo.padStart(2, '0')}-${y}`;
+            },
+        },
     },
+};
+
+// NEUTRAL PROFILE — used for a locale without its own entry in LOCALES. Only
+// the checks that don't depend on the language run: glossary terms must
+// appear as written (no inflection, no plural, no separable verbs), and there
+// is no date-format check. The "written together" check still runs.
+const NEUTRAL_LOCALE = {
+    exactTerms: [],
+    compoundHeads: [],
+    singular: (w) => w,
+    inflectionMatch: () => false,
+    prefixLength: 4,
+    stemSlack: 0,
+    dateFormat: null,
+};
+
+// SOURCE-LANGUAGE RULES — these depend on the ENGLISH original, not on the
+// target language, so they apply to every locale. A profile in LOCALES may add
+// its own entries under `phraseSkips`.
+//
+// Glossary words that are NOT checked when the original word right after them
+// makes it a different term: "log in", "log-in", "log out", "log on"... Those
+// are verbs ("inloggen", "afmelden"), not the noun "log" from the glossary.
+// Key = glossary word (singular), value = the words that may follow.
+const SOURCE_PHRASE_SKIPS = {
+    log: ['in', 'out', 'on', 'off', 'into', 'onto'],
 };
 
 // The addon's translator __() only exists inside the addon. Pasted into the
@@ -108,6 +209,9 @@ async function glossaryQaSweep(options = {}) {
     if (!(await waitForPageCheck(options))) return [];
 
     const cfg = buildConfig(options);
+    if (!cfg.hasProfile) {
+        notify('info', qaSprintf(__('No glossary profile for locale "%s": only the basic checks run (no inflection, no date format).'), cfg.locale));
+    }
 
     // ---- STEP 0: first choice — batch or row by row ------------------------
     // Row by row = the original behaviour (incl. the Create / Reject question).
@@ -196,7 +300,7 @@ async function askChoice(title, message, confirmText, cancelText) {
         cancelText,
         myWindow: typeof currWindow !== 'undefined' ? currWindow : window,
     });
-    console.log('[glossaryQA] modal choice:', choice);
+
     // cuteAlert versions differ in what they resolve with, so accept the common forms.
     if (choice === 'confirm' || choice === true) return true;
     if (choice === 'cancel' || choice === false) return false;
@@ -241,16 +345,34 @@ function buildConfig(options) {
         || (typeof checkLocale === 'function' ? checkLocale() : null)
         || 'nl';
     const locale = String(rawLocale).toLowerCase().split(/[_-]/)[0];
-    const profile = LOCALES[locale] || LOCALES.nl;
+    // No profile for this locale: neutral checks only, never the Dutch rules.
+    const hasProfile = Object.prototype.hasOwnProperty.call(LOCALES, locale);
+    const profile = hasProfile ? LOCALES[locale] : NEUTRAL_LOCALE;
+
+    // Merge the source-language skips with the profile's own, per word.
+    const phraseSkips = { ...SOURCE_PHRASE_SKIPS };
+    for (const [word, next] of Object.entries(profile.phraseSkips || {})) {
+        phraseSkips[word] = [...new Set([...(phraseSkips[word] || []), ...next])];
+    }
 
     return {
         locale,
+        hasProfile,
         warningText: __('Please translate the glossary term(s) as declared within the glossary shown below:'),
+        // Second line under warningText. Set to '' (e.g. glossaryQaSweep({ glossaryHintText: '' }))
+        // to leave it out.
+        glossaryHintText: __('Be aware that some reported verbs may in fact be grammatically correct.'),
+        dateWarningText: __('Please use the correct date format, as shown below:'),
+        gluedWarningText: __('Please check the word(s) below, they seem to be written together:'),
 
         // --- selectors: editor (per-row mode) -------------------------------
         glossaryWordSelector: '.glossary-word',
         translationTextSelector: '.translation-text',
         glossaryCheckboxSelector: 'input[name="feedback_reason"][value="glossary"]',
+        // Feedback reason ticked for a wrong date format.
+        dateReasonSelector: 'input[name="feedback_reason"][value="style"]',
+        // Feedback reason ticked for words written together.
+        gluedReasonSelector: 'input[name="feedback_reason"][value="grammar"]',
         standardTextSelector: 'textarea[name="feedback_comment"]',
         translatorSelector: 'a[href*="profiles.wordpress.org"]',
         // Label of the Meta field that holds the translator (UI language may vary).
@@ -283,13 +405,26 @@ function buildConfig(options) {
         action: 'changesrequested',
         matchMode: 'prefix',
         exactTerms: profile.exactTerms,
+        compoundHeads: profile.compoundHeads || [],
+        compoundMinRest: profile.compoundMinRest || 3,
+        phraseSkips,
+        separableParticles: profile.separableParticles || [],
+        verbStem: profile.verbStem || null,
+        wordStems: profile.wordStems || null,
+        participleInfix: profile.participleInfix || '',
         singular: profile.singular,
         inflectionMatch: profile.inflectionMatch,
         prefixLength: profile.prefixLength,
         stemSlack: profile.stemSlack,
+        dateFormat: profile.dateFormat || null,
 
         onlyRow: null,
-        statuses: ['waiting'],
+        statuses: ['waiting'],                        // rows checked for glossary terms
+        dateStatuses: ['waiting', 'current', 'fuzzy'], // rows checked for the date format
+        dateSkipIfInOriginal: false, // true = don't flag a date that is also in the original
+        gluedCheck: true,                              // false = no "written together" check
+        gluedStatuses: ['waiting', 'current', 'fuzzy'], // rows checked for words written together
+        gluedMinBrandLength: 3,  // shortest brand name from the original that is checked
         ignorePhrases: [],
         excerptLength: 80,        // chars of the original shown in the bulk note
         openTimeout: 5000,
@@ -311,7 +446,14 @@ function buildConfig(options) {
 // =============================================================================
 function scanRows(cfg) {
     const statuses = cfg.statuses || ['waiting'];
-    const statusSelector = statuses.map((s) => `tr.preview.status-${s}`).join(', ');
+    const dateStatuses = cfg.dateFormat ? (cfg.dateStatuses || statuses) : [];
+    // The date check also covers CURRENT translations: after a waiting one is
+    // rejected, the row shows the current translation, which may carry the same
+    // wrong date. The glossary check stays limited to cfg.statuses.
+    const gluedStatuses = cfg.gluedCheck ? (cfg.gluedStatuses || statuses) : [];
+    const allStatuses = [...new Set([...statuses, ...dateStatuses, ...gluedStatuses])];
+    const statusSelector = allStatuses.map((s) => `tr.preview.status-${s}`).join(', ');
+    const statusOf = (row) => allStatuses.find((s) => row.classList.contains(`status-${s}`)) || '';
     const rows = [...document.querySelectorAll(statusSelector)];
     const report = [];
     const findings = [];
@@ -324,15 +466,34 @@ function scanRows(cfg) {
         if (commentEl && typeof checkComments === 'function'
             && checkComments(commentEl.innerText.trim()) === false) continue;
 
+        const status = statusOf(row);
+        const checkGlossary = statuses.includes(status);
+        const checkDates = dateStatuses.includes(status);
+        const checkGlued = gluedStatuses.includes(status);
+
         const original = row.querySelector('td.original');
-        let glossaryWords = original ? [...original.querySelectorAll(cfg.glossaryWordSelector)] : [];
+        let glossaryWords = checkGlossary && original ? [...original.querySelectorAll(cfg.glossaryWordSelector)] : [];
         glossaryWords = dropProtected(glossaryWords, original, cfg);
+        glossaryWords = dropPlaceholders(glossaryWords, original);
+        glossaryWords = dropPhraseSkips(glossaryWords, original, cfg);
         glossaryWords = glossaryWords.filter((w) => expectedFor(w).length > 0);
-        if (glossaryWords.length === 0) continue;
 
         scanned++;
         const translation = readTranslation(row, cfg);
-        const missing = unmetGlossary(glossaryWords, translation, cfg);
+        // Every row is scanned now (for dates too), so the original cell may be
+        // missing: never read textContent from null.
+        const originalEl = original ? (original.querySelector('.original-text') || original) : null;
+        // Same text as before (whitespace collapsed), plus a map from positions
+        // in the raw cell text to positions in this text, for the markings.
+        const collapsed = collapseWithMap((originalEl && originalEl.textContent) || '');
+        const originalText = collapsed.text;
+
+        // Glossary, date-format and written-together problems end up in one list.
+        const missing = [
+            ...(glossaryWords.length ? unmetGlossary(glossaryWords, translation, cfg) : []),
+            ...(checkDates ? findDateIssues(originalText, translation, cfg) : []),
+            ...(checkGlued ? findGluedWords(originalText, translation, cfg) : []),
+        ];
 
         if (missing.length === 0) {
             report.push({ row: row.id, status: 'ok' });
@@ -340,14 +501,25 @@ function scanRows(cfg) {
         }
 
         const editor = getEditorFor(row);
-        const originalText = ((original && (original.querySelector('.original-text') || original)).textContent || '')
-            .replace(/\s+/g, ' ').trim();
+
+        // Where the missing glossary words are in the original: exactly the
+        // spans the check counted, so skipped ones ("log" in "Log in", inside
+        // a {placeholder} or a brand name) are not marked.
+        const missWords = new Set(missing.filter((m) => kindOf(m) === 'glossary').map((m) => normalize(m.word)));
+        const originalMarks = originalEl
+            ? glossaryWords
+                .filter((w) => missWords.has(normalize(w.textContent)) && originalEl.contains(w))
+                .map((w) => markRange(w, originalEl, collapsed))
+                .filter(Boolean)
+            : [];
 
         findings.push({
             rowId: row.id,
             row,
             original: originalText,
+            originalMarks,
             translation,
+            status,
             missing,
             translator: editor ? translatorName(editor, cfg) : '',
             handle: editor ? translatorHandle(editor, cfg) : '',
@@ -355,11 +527,71 @@ function scanRows(cfg) {
         report.push({
             row: row.id,
             status: cfg.dryRun ? 'would-flag' : 'flagged',
+            rowStatus: status,
             missing,
             translation,
         });
     }
     return { findings, report, scanned };
+}
+
+// Collapse whitespace like `.replace(/\s+/g, ' ').trim()`, and keep a map:
+// map[i] = position in the collapsed text of raw position i.
+function collapseWithMap(raw) {
+    let out = '';
+    const map = new Array(raw.length + 1);
+    let prevSpace = true;   // true at the start: drops leading whitespace
+    for (let i = 0; i < raw.length; i++) {
+        map[i] = out.length;
+        if (/\s/.test(raw[i])) {
+            if (!prevSpace) { out += ' '; prevSpace = true; }
+        } else {
+            out += raw[i];
+            prevSpace = false;
+        }
+    }
+    map[raw.length] = out.length;
+    if (out.endsWith(' ')) out = out.slice(0, -1);
+    for (let i = 0; i < map.length; i++) if (map[i] > out.length) map[i] = out.length;
+    return { text: out, map };
+}
+
+// [start, end] of a glossary-word span in the collapsed original text.
+function markRange(span, root, collapsed) {
+    try {
+        const r = document.createRange();
+        r.setStart(root, 0);
+        r.setEndBefore(span);
+        const rawStart = r.toString().length;
+        const rawEnd = rawStart + (span.textContent || '').length;
+        let s = collapsed.map[rawStart];
+        let e = collapsed.map[rawEnd];
+        while (s < e && collapsed.text[s] === ' ') s++;
+        while (e > s && collapsed.text[e - 1] === ' ') e--;
+        return e > s ? [s, e] : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+// The text with the given ranges wrapped in <mark>. Built from text nodes
+// only (no innerHTML), so the original's text can never inject markup.
+function markedText(text, ranges, title) {
+    const frag = document.createDocumentFragment();
+    const sorted = [...(ranges || [])].sort((a, b) => a[0] - b[0]);
+    let pos = 0;
+    for (const [s, e] of sorted) {
+        if (s < pos) continue;   // overlapping: skip
+        if (s > pos) frag.appendChild(document.createTextNode(text.slice(pos, s)));
+        const m = document.createElement('mark');
+        m.style.cssText = 'background:#f9d65c;color:#1d2327;padding:0 2px;border-radius:2px;font-weight:600;';
+        m.textContent = text.slice(s, e);
+        if (title) m.title = title;
+        frag.appendChild(m);
+        pos = e;
+    }
+    if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+    return frag;
 }
 
 // =============================================================================
@@ -379,8 +611,10 @@ function showReviewModal(findings, scanned, cfg) {
         let noteEdited = false;
 
         // --- frame ---
-        const overlay = el('div', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;');
-        const box = el('div', 'background:#fff;color:#1d2327;width:min(1100px,95vw);max-height:90vh;display:flex;flex-direction:column;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.3);');
+        // Almost full screen: the width follows the screen (a small margin on
+        // all sides), so long translations fit without being cut off.
+        const overlay = el('div', 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:1vh 1vw;box-sizing:border-box;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;');
+        const box = el('div', 'background:#fff;color:#1d2327;width:100%;height:100%;display:flex;flex-direction:column;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.3);');
         overlay.appendChild(box);
 
         const header = el('div', 'padding:14px 18px;border-bottom:1px solid #dcdcde;');
@@ -414,10 +648,19 @@ function showReviewModal(findings, scanned, cfg) {
 
         // --- findings table ---
         const scroll = el('div', 'overflow:auto;flex:1 1 auto;min-height:120px;padding:0 18px;');
-        const table = el('table', 'width:100%;border-collapse:collapse;');
+        // Fixed layout with set column widths: the text columns share the room
+        // and long text wraps instead of widening the table.
+        const table = el('table', 'width:100%;border-collapse:collapse;table-layout:fixed;');
+        const colgroup = el('colgroup');
+        ['32px', '31%', '35%', '22%', '12%'].forEach((w) => {
+            const col = el('col');
+            col.style.width = w;
+            colgroup.appendChild(col);
+        });
+        table.appendChild(colgroup);
         const thead = el('thead');
-        const hr = el('tr', 'text-align:left;position:sticky;top:0;background:#fff;');
-        ['', __('Original'), __('Translation'), __('Missing glossary term(s)'), __('Translator')]
+        const hr = el('tr', 'text-align:left;position:sticky;top:0;background:#fff;z-index:1;');
+        ['', __('Original'), __('Translation'), __('Problem(s)'), __('Translator')]
             .forEach((h) => hr.appendChild(el('th', 'padding:8px 6px;border-bottom:2px solid #dcdcde;', h)));
         thead.appendChild(hr);
         table.appendChild(thead);
@@ -441,13 +684,20 @@ function showReviewModal(findings, scanned, cfg) {
             c0.appendChild(cb);
             boxes.set(f.rowId, cb);
 
-            const orig = el('td', 'padding:6px;cursor:pointer;color:#2271b1;', excerpt(f.original, 140));
+            // The full text, wrapped: nothing is cut off any more.
+            const wrap = 'white-space:pre-wrap;overflow-wrap:anywhere;';
+            // Missing glossary words are marked in yellow.
+            const orig = el('td', 'padding:6px;cursor:pointer;color:#2271b1;' + wrap);
+            orig.appendChild(markedText(f.original, f.originalMarks, __('Glossary word not translated as in the glossary')));
             orig.title = __('Show this row in the table');
             orig.addEventListener('click', () => flashRow(f.row));
 
-            const tr2 = el('td', 'padding:6px;', excerpt(f.translation, 140));
-            const miss = el('td', 'padding:6px;white-space:pre-line;', f.missing.map(formatMissingLine).join('\n'));
-            const who = el('td', 'padding:6px;color:#50575e;',
+            // Show the status when it isn't "waiting": rejecting a CURRENT
+            // translation removes the approved text, so that should be visible.
+            const tr2 = el('td', 'padding:6px;' + wrap, f.translation
+                + (f.status && f.status !== 'waiting' ? ` [${f.status}]` : ''));
+            const miss = el('td', 'padding:6px;white-space:pre-line;overflow-wrap:anywhere;', f.missing.map(formatMissingLine).join('\n'));
+            const who = el('td', 'padding:6px;color:#50575e;overflow-wrap:anywhere;',
                 [f.translator, f.handle ? `@${f.handle}` : ''].filter(Boolean).join('\n') || '—');
             who.style.whiteSpace = 'pre-line';
 
@@ -522,7 +772,7 @@ function showReviewModal(findings, scanned, cfg) {
             }
             const chosen = findings.filter((f) => selected.has(f.rowId));
             allBox.checked = chosen.length > 0 && chosen.length === vis.size;
-            summary.textContent = qaSprintf(__('%1$s of %2$s checked rows have missing glossary terms — %3$s selected'),
+            summary.textContent = qaSprintf(__('%1$s of %2$s checked rows have problems — %3$s selected'),
                 findings.length, scanned, chosen.length)
                 + (cfg.dryRun ? ` — ${__('DRY RUN: nothing will be changed')}` : '');
             if (!noteEdited) note.value = formatBulkMessage(chosen, cfg);
@@ -640,10 +890,13 @@ async function bulkRun(items, noteText, autoSubmit, cfg, byId, spinner) {
         return ['warning', __('Apply was clicked, but the text box did not appear. Paste the note yourself; it is on your clipboard.')];
     }
 
-    // The reason checkbox may sit anywhere in the dialog: search upwards too.
-    const reason = findUpwards(comment, (scope) =>
-        [...scope.querySelectorAll(cfg.bulkReasonSelector)].find((r) => !r.closest('tr.editor, .editor')));
-    if (reason && !reason.checked) reason.click();
+    // Reason checkbox(es): glossary and/or style (date format), depending on
+    // what was found. They may sit anywhere in the dialog: search upwards too.
+    for (const sel of reasonSelectors(items.flatMap((it) => it.missing), cfg, true)) {
+        const reason = findUpwards(comment, (scope) =>
+            [...scope.querySelectorAll(sel)].find((r) => !r.closest('tr.editor, .editor')));
+        if (reason && !reason.checked) reason.click();
+    }
 
     comment.value = noteText;
     comment.dispatchEvent(new Event('input', { bubbles: true }));
@@ -889,8 +1142,10 @@ async function processRow(item, cfg, entry) {
 
         if (cfg.logActions) console.log('[glossaryQA] START', row.id, '|', missingInfo.map((m) => m.word).join(', '));
         activateMetaTab(editor, row, cfg);
-        const checkbox = await waitForEl(() => editor.querySelector(cfg.glossaryCheckboxSelector), cfg.buttonTimeout);
-        if (!checkbox) {
+        const reasonSels = reasonSelectors(missingInfo, cfg, false);
+        const firstReason = await waitForEl(
+            () => reasonSels.map((sel) => editor.querySelector(sel)).find(Boolean), cfg.buttonTimeout);
+        if (!firstReason) {
             entry.status = 'feedback-form-not-ready';
             closeEditor(row, cfg);
             return;
@@ -898,7 +1153,11 @@ async function processRow(item, cfg, entry) {
 
         await wait(cfg.pollStep);
         activateMetaTab(editor, row, cfg);
-        if (!checkbox.checked) checkbox.click();   // single tick; native change does the rest
+        // Single tick per reason; the native change does the rest.
+        for (const sel of reasonSels) {
+            const cb = editor.querySelector(sel);
+            if (cb && !cb.checked) cb.click();
+        }
 
         const tb = editor.querySelector(cfg.standardTextSelector);
         if (tb) {
@@ -933,8 +1192,25 @@ async function processRow(item, cfg, entry) {
 // =============================================================================
 // MESSAGES
 // =============================================================================
+// The kinds of problem, in the order they appear in a note. Glossary problems
+// have no `kind` field (they come from unmetGlossary).
+var PROBLEM_KINDS = ['glossary', 'date', 'glued'];
+function kindOf(m) { return m.kind || 'glossary'; }
+function kindWarning(kind, cfg) {
+    // The glossary warning gets the hint line under it (if set).
+    const glossary = [cfg.warningText, cfg.glossaryHintText].filter(Boolean).join('\n');
+    return { glossary, date: cfg.dateWarningText, glued: cfg.gluedWarningText }[kind];
+}
+function kindLabel(kind) {
+    if (kind === 'date') return __('date format');
+    if (kind === 'glued') return __('written together');
+    return '';
+}
+
 function formatMissingLine(m) {
     const exp = (m.expected || []).join(', ');
+    const label = kindLabel(kindOf(m));
+    if (label) return `• ${m.word} → ${exp} (${label})`;
     const count = m.needed > 1 ? ` (${m.found}/${m.needed})` : '';
     return exp ? `• ${m.word} → ${exp}${count}` : `• ${m.word}${count}`;
 }
@@ -950,7 +1226,19 @@ function mention(handle) {
 function formatRowMessage(missing, handle, name, cfg) {
     const who = mention(handle);
     const greeting = who ? [qaSprintf(__('Hi %s,'), who)] : [];
-    return [...greeting, cfg.warningText, ...missing.map(formatMissingLine)].join('\n');
+    const out = [...greeting];
+    for (const kind of PROBLEM_KINDS) {
+        const list = missing.filter((m) => kindOf(m) === kind);
+        if (list.length) out.push(kindWarning(kind, cfg), ...list.map(formatMissingLine));
+    }
+    return out.join('\n');
+}
+
+// The opening line(s) of a note: one per kind of problem that occurs.
+function warningLines(missing, cfg) {
+    return PROBLEM_KINDS
+        .filter((kind) => missing.some((m) => kindOf(m) === kind))
+        .map((kind) => kindWarning(kind, cfg));
 }
 
 // One combined note for a batch. Each string gets a short quote of the original
@@ -968,7 +1256,7 @@ function formatBulkMessage(items, cfg) {
     const out = [];
     const onlyWho = [...groups.keys()][0];
     if (single && onlyWho) out.push(qaSprintf(__('Hi %s,'), onlyWho));
-    out.push(cfg.warningText);
+    out.push(...warningLines(items.flatMap((it) => it.missing), cfg));
 
     for (const [who, list] of groups) {
         if (!single) out.push('', `— ${who || '?'} —`);
@@ -988,6 +1276,82 @@ function excerpt(s, n) {
 // =============================================================================
 // MATCHING ENGINE (unchanged)
 // =============================================================================
+// Dates in a format that is wrong for the locale (cfg.dateFormat). Returned in
+// the same shape as a missing glossary term, with kind 'date', so they flow
+// through the list, the note and the bulk action unchanged. A date copied from
+// the original is flagged too (changelogs): set cfg.dateSkipIfInOriginal = true
+// to leave those alone instead.
+function findDateIssues(originalText, translation, cfg) {
+    const rule = cfg.dateFormat;
+    if (!rule || !translation) return [];
+    const out = [];
+    const seen = new Set();
+    for (const m of translation.matchAll(rule.wrong)) {
+        const text = m[0];
+        if (seen.has(text)) continue;
+        if (cfg.dateSkipIfInOriginal && (originalText || '').includes(text)) continue;
+        const suggestion = rule.suggest(m);
+        if (!suggestion) continue;
+        seen.add(text);
+        out.push({ kind: 'date', word: text, expected: [suggestion], needed: 1, found: 0 });
+    }
+    return out;
+}
+
+// Words written together by mistake. Two signals:
+//  A. a brand/product name from the original glued to other letters:
+//     "kanSUBRE" (SUBRE), "WooCommerceProductabonnement" (WooCommerce).
+//     A brand is an original word with a capital after its first letter
+//     (WooCommerce, SUBRE, iPhone), or a word from the addon's ignore list.
+//     Hyphens separate words, so "WooCommerce-product" is fine; a plural
+//     "s" right after the brand ("SUBREs") is allowed too.
+//  B. a lowercase letter directly followed by a capital ("kanSUBRE") in a
+//     word that doesn't occur in the original or the ignore list.
+// Returned in the same shape as the other problems, with kind 'glued' and a
+// suggested split ("kan SUBRE").
+function findGluedWords(originalText, translation, cfg) {
+    if (!translation) return [];
+    const split = (t) => (t || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const known = new Set(split(originalText));
+    const ignoreWords = (cfg.ignorePhrases || []).flatMap((p) => split(p));
+    ignoreWords.forEach((w) => known.add(w));
+
+    const isBrand = (w) => w.length >= cfg.gluedMinBrandLength && /\p{Lu}/u.test(w.slice(1));
+    const brands = [...new Set([...known].filter(isBrand))]
+        .sort((a, b) => b.length - a.length);   // longest first: "WooCommerce" before "Commerce"
+
+    const out = [];
+    const seen = new Set();
+    for (const tok of split(translation)) {
+        if (seen.has(tok) || known.has(tok)) continue;
+
+        let suggestion = null;
+        const brand = brands.find((b) => tok.includes(b) && tok !== b && tok !== `${b}s`);
+        if (brand) {
+            suggestion = tok.split(brand).join(` ${brand} `).replace(/\s+/g, ' ').trim();
+        } else if (/\p{Ll}\p{Lu}/u.test(tok)) {
+            suggestion = tok.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2');
+        }
+        if (!suggestion || suggestion === tok) continue;
+
+        seen.add(tok);
+        out.push({ kind: 'glued', word: tok, expected: [`${suggestion}?`], needed: 1, found: 0 });
+    }
+    return out;
+}
+
+// Feedback-reason checkboxes to tick for a set of problems.
+function reasonSelectors(missing, cfg, bulk) {
+    const sel = {
+        glossary: bulk ? cfg.bulkReasonSelector : cfg.glossaryCheckboxSelector,
+        date: cfg.dateReasonSelector,
+        glued: cfg.gluedReasonSelector,
+    };
+    return PROBLEM_KINDS
+        .filter((kind) => missing.some((m) => kindOf(m) === kind))
+        .map((kind) => sel[kind]);
+}
+
 function readTranslation(row, cfg) {
     const cell = row.querySelector('td.translation');
     if (!cell) return '';
@@ -1013,7 +1377,8 @@ function expectedFor(wordSpan) {
 
 // Returns a list of glossary terms that aren't translated enough times.
 function unmetGlossary(glossaryWords, translationText, cfg) {
-    const haystack = normalize(translationText);
+    // A {placeholder} in the translation doesn't count as a translation either.
+    const haystack = normalize(String(translationText || '').replace(GQA_BRACE_PLACEHOLDER_RE, ' '));
     const tokens = haystack
         .split(/[^\p{L}\p{N}-]+/u)
         .map((x) => x.replace(/^-+|-+$/g, ''))
@@ -1048,6 +1413,8 @@ function unmetGlossary(glossaryWords, translationText, cfg) {
                 .every((wordCand) => tokens.some((tok) => tokenMatches(tok, [wordCand], g.word, cfg)))
         );
 
+        const separableOk = separableSatisfied(singleCands, tokens, cfg);
+
         const used = new Array(tokens.length).fill(false);
         let found = 0;
         for (let need = 0; need < g.count; need++) {
@@ -1055,7 +1422,7 @@ function unmetGlossary(glossaryWords, translationText, cfg) {
                 ? tokens.findIndex((tok, i) => !used[i] && tokenMatches(tok, singleCands, g.word, cfg))
                 : -1;
             if (idx !== -1) { used[idx] = true; found += 1; continue; }
-            if (phraseSatisfied) { found += 1; continue; }
+            if (phraseSatisfied || separableOk) { found += 1; continue; }
             break;
         }
         if (found < g.count) {
@@ -1065,19 +1432,58 @@ function unmetGlossary(glossaryWords, translationText, cfg) {
     return missing;
 }
 
+// Separable verbs (cfg.separableParticles). True when one of the candidates,
+// e.g. "toevoegen", appears split in the translation: the particle as its own
+// word ("toe") plus a form of the verb ("voeg", "voegt", "voegde"), or as a
+// participle with "ge" after the particle ("toegevoegd", "aangepast").
+function separableSatisfied(cands, tokens, cfg) {
+    // Both the particles and the stem rule come from the locale profile; a
+    // locale without them has no separable-verb tolerance.
+    const particles = cfg.separableParticles || [];
+    if (!particles.length || typeof cfg.verbStem !== 'function') return false;
+
+    const isVerbForm = (tok, verb) => {
+        const stem = cfg.verbStem(verb);
+        if (stem.length < 2) return false;
+        if (tok.startsWith(stem) && tok.length - stem.length <= 3) return true;  // voeg, voegt, voegde, voegen
+        return typeof cfg.inflectionMatch === 'function' && cfg.inflectionMatch(verb, tok, cfg);
+    };
+
+    return cands.some((cand) => particles.some((p) => {
+        if (!cand.startsWith(p)) return false;
+        const verb = cand.slice(p.length);
+        if (verb.length < 3) return false;
+        // Split: "Voeg een product toe", "Pas de instellingen aan".
+        if (tokens.includes(p) && tokens.some((t) => t !== p && isVerbForm(t, verb))) return true;
+        // Participle: "toegevoegd", "aangepast" (infix from the profile).
+        const pre = p + (cfg.participleInfix || '');
+        return tokens.some((t) => t.startsWith(pre) && isVerbForm(t.slice(pre.length), verb));
+    }));
+}
+
 function tokenMatches(tok, candidates, sourceWord, cfg) {
     const src = normalize(sourceWord);
     const terms = cfg.exactTerms || [];
     const singular = cfg.singular || ((w) => w);
     const stems = terms.map(singular);
     const isExactTerm = (w) => stems.includes(singular(w));
+    const heads = (cfg.compoundHeads || []).map(singular);
+    const isCompoundHead = (w) => heads.includes(singular(w));
 
     return candidates.some((cand) => {
         if (isExactTerm(cand) || isExactTerm(src)) {
-            return singular(tok) === singular(cand);
+            if (singular(tok) === singular(cand)) return true;
+            // Compound with the term in FRONT ("sitebeheerder", "site-instellingen")
+            // is fine for terms in cfg.compoundHeads. The term at the end or in the
+            // middle ("website" for "site") still doesn't count.
+            return isCompoundHead(cand)
+                && tok.startsWith(cand)
+                && tok.length - cand.length >= (cfg.compoundMinRest || 3);
         }
         if (tok.includes(cand)) return true;
         if (cand === src) return false;
+        // Same word family (locale profile): "koppeling" for "koppelen".
+        if (typeof cfg.wordStems === 'function' && cfg.wordStems(cand).some((s) => tok.includes(s))) return true;
         if (cfg.matchMode === 'prefix' && typeof cfg.inflectionMatch === 'function') {
             return cfg.inflectionMatch(cand, tok, cfg);
         }
@@ -1129,6 +1535,63 @@ function activateMetaTab(editor, row, cfg) {
         || document.querySelector(`${cfg.metaTabSelector}[data-row-id="${rowId}"]`);
     if (tab && !tab.classList.contains(cfg.activeTabClass)) tab.click();
     return tab;
+}
+
+// Placeholders such as {orders} or {order_number} are code, not text: a
+// glossary word inside them is never checked. Within a placeholder anything
+// goes except another brace or a line break.
+var GQA_BRACE_PLACEHOLDER_RE = /\{[^{}\n]*\}/g;
+
+// Removes glossary-word spans that (partly) lie inside a {placeholder} of the
+// original. Positions are measured in the cell's text, like dropProtected.
+function dropPlaceholders(spans, cell) {
+    if (!cell || !spans.length) return spans;
+    const text = cell.textContent || '';
+    const ranges = [...text.matchAll(GQA_BRACE_PLACEHOLDER_RE)].map((m) => [m.index, m.index + m[0].length]);
+    if (!ranges.length) return spans;
+
+    return spans.filter((span) => {
+        let start;
+        try {
+            const r = document.createRange();
+            r.setStart(cell, 0);
+            r.setEndBefore(span);
+            start = r.toString().length;
+        } catch (e) {
+            return true;
+        }
+        const end = start + span.textContent.length;
+        return !ranges.some(([ps, pe]) => start < pe && end > ps);
+    });
+}
+
+// Removes glossary-word spans that are the first part of a two-word term in
+// the original, such as "log" in "Log in" / "log-in" / "logs out"
+// (cfg.phraseSkips). The span's position is measured in the cell's text, like
+// dropPlaceholders; the word right after it decides.
+function dropPhraseSkips(spans, cell, cfg) {
+    const skips = cfg.phraseSkips || {};
+    if (!cell || !spans.length || !Object.keys(skips).length) return spans;
+    const singular = cfg.singular || ((w) => w);
+    const text = cell.textContent || '';
+
+    return spans.filter((span) => {
+        const word = normalize(span.textContent);
+        const next = skips[word] || skips[singular(word)];
+        if (!next || !next.length) return true;
+        let start;
+        try {
+            const r = document.createRange();
+            r.setStart(cell, 0);
+            r.setEndBefore(span);
+            start = r.toString().length;
+        } catch (e) {
+            return true;
+        }
+        const after = text.slice(start + span.textContent.length);
+        const m = after.match(/^[\s\u00a0\-–]+(\p{L}+)/u);
+        return !(m && next.includes(m[1].toLowerCase()));
+    });
 }
 
 function dropProtected(spans, cell, cfg) {
@@ -1240,8 +1703,11 @@ function highlightMissing(row, missingInfo, cfg) {
             || live.querySelector('td.original')
             || live.querySelector('.original')
             || live;
-        const wanted = new Set(missingInfo.map((m) => (m.word || '').toLowerCase().trim()));
-        const spans = scope ? [...scope.querySelectorAll(cfg.glossaryWordSelector)] : [];
+        const wanted = new Set(missingInfo.filter((m) => kindOf(m) === 'glossary')
+            .map((m) => (m.word || '').toLowerCase().trim()));
+        const spans = scope
+            ? dropPhraseSkips(dropPlaceholders([...scope.querySelectorAll(cfg.glossaryWordSelector)], scope), scope, cfg)
+            : [];
         if (cfg.logHighlight) {
             console.log('[glossaryQA] highlight', row.id, '-> live', live.id,
                 '| wanted:', [...wanted], '| spans:', spans.map((s) => (s.textContent || '').toLowerCase().trim()));
@@ -1301,7 +1767,7 @@ function installRejectWithoutCommentButton(options = {}) {
     const forms = [...document.querySelectorAll(cfg.bulkFormSelector)]
         .filter((f) => !f.closest('tr.editor, .editor'));
     if (forms.length === 0) {
-        console.warn('[glossaryQA] Bulk toolbar not found: "Reject without comment" button not added.');
+        console.debug('[glossaryQA] Bulk toolbar not found: "Reject without comment" button not added.');
         return;
     }
 

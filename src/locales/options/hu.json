@@ -138,5 +138,6 @@
   "Use local Ollama": "Helyi Ollama használata",
   "Save": "Mentés",
   "Wiki documentation": "Wiki-dokumentáció",
-  "View Changelog": "Változásnapló megtekintése"
+  "View Changelog": "Változásnapló megtekintése",
+  "Disable validation": "Érvényesítés letiltása"
 }

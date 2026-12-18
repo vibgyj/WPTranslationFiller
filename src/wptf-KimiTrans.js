@@ -31,6 +31,7 @@ async function KimiTranslate(original, destlang, record, apikeyKimi, OpenAIPromp
 
 // FIX: added openAiGloss parameter, removed double comma in reviewTransAI call
 async function AIreview(original, destlang, record, apikeyKimi, OpenAIPrompt, reviewPrompt, preverbs, rowId, transtype, plural_line, formal, locale, convertToLower, editor, translatedText, preview, openAiGloss, model, apikeyOpenRouter,translator,OpenRouterModel) {
+    //console.debug("AIreview called for rowId:", rowId, "original:", original, "translatedText:", translatedText); 
     var originalPreProcessed = original;
     if (apikeyKimi != "") {
         var result = await reviewTransAI(original, destlang, record, apikeyKimi, OpenAIPrompt, reviewPrompt, originalPreProcessed, rowId, transtype, plural_line, formal, locale, convertToLower, editor, translatedText, preview, openAiGloss,model, apikeyOpenRouter,translator,OpenRouterModel);
@@ -250,220 +251,317 @@ async function getKimiTransAI(
 
 
 // FIX: added openAiGloss parameter, filters glossary and injects into review prompt
-async function reviewTransAI(original, language, record, apikeyKimi, OpenAIPrompt, reviewPrompt, originalPreProcessed, rowId, transtype, plural_line, formal, locale, convertToLower, editor, translatedText, preview, openAiGloss,model,apikeyOpenRouter,translator, OpenRouterModel) {
-    var current = "";
-    var prevstate = "";
-    var error;
-    var data;
-    
-    current = document.querySelector(`#editor-${rowId} span.panel-header__bubble`);
-    prevstate = current.innerText;
-    language = language.toUpperCase();
+// Herziene reviewTransAI
+// Wijzigingen t.o.v. origineel:
+//  1. Antwoord wordt tolerant gelezen (Yes/Ja/Correct/OK, hoofdletterongevoelig, ook met ** of quotes ervoor)
+//  2. Leeg antwoord of afgekapt antwoord (finish_reason "length") geeft ❓ in plaats van een onterechte ⚠
+//  3. Fouten (429, 400, netwerk) geven ❌ op de regel, zodat geen regel meer "overgeslagen" lijkt
+//  4. Retry bij 429 en 5xx
+//  5. Voor OpenRouter geen top_p / n / stop meer naast temperature (geeft bij Claude een 400)
+//  6. Statusicoon wordt altijd netjes vervangen (geen innerHTML in innerText meer)
+//  7. Null-check op het tekstveld voor de correctie
 
-    // Filter glossary for this specific original text and inject into prompt
-    const filteredGloss = pruneGlossary(openAiGloss, original, record);
-    const compactGloss = filteredGloss.replace(/\n+/g, "|");
-    // Label 'Lokaal' verwijderen als losse regel (begin of eind van de tekst)
-    let cleaned = translatedText
-        .replace(/^\s*Lokaal\s*$/gim, "")   // hele regel die alleen 'Lokaal' is
-        .replace(/\n{2,}/g, "\n")            // dubbele lege regels opruimen
-        .trim();
+// Modellen waarvan we gezien hebben dat reasoning verplicht is (geldt zolang de pagina open is)
+const reasoningMandatoryModels = new Set();
 
-    var prompt = reviewPrompt.replace('{{placeholder_original}}', original);
-    prompt = prompt.replace('{{placeholder_translated}}', cleaned);
-    prompt = prompt.replace('{{OpenAiGloss}}', compactGloss);
-    let maxTokens = estimateMaxTokens(originalPreProcessed);
-    max_Tokens = maxTokens +1000;
-    var messages = [{ 'role': 'user', 'content': prompt }];
-    //let mymodel = "gpt-4.1-mini";
-    // console.debug("Model for review:", OpenRouterModel,translator,cleaned);
-     //console.debug("API:",translator)
-     if (translator == "openRouter") {
-        var myLink = "https://openrouter.ai/api/v1/chat/completions";
-         var myKey = apikeyOpenRouter
-         var mymodel = OpenRouterModel;
-     }
-     else if (translator == 'koboldCpp') {
-        // console.debug("Using koboldCpp for review")
-         var myLink = "http://localhost:5001/v1/chat/completions";
-         var mymodel = "koboldCpp";
-     }
-     else {
-        var myLink = "https://api.openai.com/v1/chat/completions";
-        var myKey = apikeyOpenAI
-        var mymodel = model;
+const STATUS_ICONS = ['\u{2705}', '\u{26A0}', '\u{2753}', '\u{274C}'];
+
+function sleepMs(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Haalt vorige status, reden en correctie weg en zet een nieuw icoon voor de tekst
+function setPreviewStatus(preview, icon) {
+    if (!preview) return;
+    preview.querySelector('.review-reason')?.remove();
+    preview.querySelector('.review-correction')?.remove();
+    let txt = preview.innerText;
+    // alle eerder gezette statusiconen aan het begin verwijderen
+    let changed = true;
+    while (changed) {
+        changed = false;
+        txt = txt.replace(/^\s+/, "");
+        for (const ic of STATUS_ICONS) {
+            if (txt.startsWith(ic)) {
+                txt = txt.slice(ic.length);
+                changed = true;
+            }
+        }
+        // variation selector (U+FE0F) die soms achter ⚠ staat
+        if (txt.startsWith('\u{FE0F}')) { txt = txt.slice(1); changed = true; }
     }
-    //console.debug("Review model:", mymodel, " Translator:", translator)
-    if (mymodel === "gpt-5" || mymodel === "gpt-5-mini" || mymodel === "gpt-5-nano") {
-    data1 = {
-      model: mymodel,
-      messages,
-      max_completion_tokens: max_Tokens,
-      frequency_penalty: 0,
-      presence_penalty: 0,
-      reasoning_effort: 'minimal',
-      verbosity: 'low',
-      prompt_cache_key: 'WPTF translation',
-    };
-  }
-  else if (mymodel === "gpt-5.1" || mymodel === "gpt-5.1-mini" || mymodel === "gpt-5.1-nano" || mymodel === "gpt-5.4" || mymodel === "gpt-5.5") {
-    data1 = {
-      model: mymodel,
-      messages,
-      max_completion_tokens: max_Tokens,
-      top_p: Number(Top_p),
-      frequency_penalty: 0,
-      presence_penalty: 0,
-      reasoning_effort: 'none',
-      verbosity: 'low',
-      prompt_cache_key: 'WPTF translation',
-    };
-  }
-  else if (mymodel === "gpt-5.3-chat-latest") {
-    data1 = {
-      model: mymodel,
-      messages,
-      max_completion_tokens: max_Tokens,
-      top_p: Number(Top_p),
-      frequency_penalty: 0,
-      presence_penalty: 0,
-      reasoning_effort: 'medium',
-      verbosity: 'low',
-      prompt_cache_key: 'WPTF translation',
-    };
-  }
-    else {
-        if (mymodel === "koboldCpp") {
-             messages = [
-               { role: 'system', content: prompt },
-               { role: 'user', content: originalPreProcessed },
-               { role: 'assistant', content: "" }
-              ];
-            data1 = {
-                model: "koboldCpp",
-                messages,
-                max_tokens: max_Tokens,
-                temperature: 0,
-                frequency_penalty: 0,
-                presence_penalty: 0,
-                repeat_penalty: 1.1,
-                top_k: Number(Top_k),
-                think: false,
-             }
+    preview.innerText = icon + " " + txt;
+}
+function setMyCheckBox(rowId) {
+    if (!preview) return;
+        var is_pte = document.querySelector("#bulk-actions-toolbar-top") !== null;
+     
+        if (is_pte) {
+            checkset = document.querySelector((`#preview-${rowId} input[type="checkbox"]`));
+            checkset.checked = true
+            SavelocalButton = document.querySelector("#preview-" + rowId + " .tf-save-button") ||
+                document.querySelector("#preview-" + rowId + " .tf-save-button-disabled");
+            SavelocalButton.innerText = __("Save")
+
         }
         else {
-            data1 = {
-                model: mymodel,
-                messages,
-                max_tokens: max_Tokens,
-                n: 1,
-                temperature: 0,
-                frequency_penalty: 0,
-                presence_penalty: 0,
-                top_p: Number(Top_p),
-                stop: '|\n',
-            }
+            checkset = document.querySelector((`#preview-${rowId} input[type="myCheckBox"]`));
+            checkset.checked = true
+            SavelocalButton = document.querySelector("#preview-" + rowId + " .tf-save-button") ||
+                document.querySelector("#preview-" + rowId + " .tf-save-button-disabled");
+            SavelocalButton.innerText = __("Save")
+        }  
+}
+function addPreviewNote(preview, className, cssText, text) {
+    if (!preview || !text) return;
+    const el = document.createElement('div');
+    el.className = className;
+    el.style.cssText = cssText;
+    el.innerText = text;
+    preview.appendChild(el);
+}
+
+// Interpreteert het antwoord: { verdict: "ok"|"nok"|"unknown", reason, correction }
+function parseReview(text) {
+    const clean = (text || "").trim().replace(/^[\s*_"'`>#-]+/, "");
+
+    if (/^(yes|ja|correct|ok|okay)\b/i.test(clean)) {
+        return { verdict: "ok", reason: "", correction: null };
+    }
+    if (/^(no|nee|incorrect)\b/i.test(clean)) {
+        const reasonMatch = clean.match(/^(?:no|nee|incorrect)\b[\s,:.\-–]*([\s\S]*?)(?:\n\s*\**\s*(?:Correction|Correctie)\s*\**\s*:|$)/i);
+        const reason = reasonMatch && reasonMatch[1] ? reasonMatch[1].trim() : "No reason provided";
+        const correctionMatch = clean.match(/(?:Correction|Correctie)\s*\**\s*:\s*\**\s*([\s\S]*)$/i);
+        const correction = correctionMatch && correctionMatch[1] ? correctionMatch[1].trim() : null;
+        return { verdict: "nok", reason: reason || "No reason provided", correction };
+    }
+    return { verdict: "unknown", reason: clean, correction: null };
+}
+
+async function reviewTransAI(original, language, record, apikeyKimi, OpenAIPrompt, reviewPrompt, originalPreProcessed, rowId, transtype, plural_line, formal, locale, convertToLower, editor, translatedText, preview, openAiGloss, model, apikeyOpenRouter, translator, OpenRouterModel) {
+    let errorstate = "NOK";
+    language = language.toUpperCase();
+
+    // Glossary filteren en in de prompt zetten
+    const filteredGloss = pruneGlossary(openAiGloss, original, record);
+    const compactGloss = filteredGloss.replace(/\n+/g, "|");
+
+    // Label 'Lokaal' verwijderen als losse regel
+    const cleaned = translatedText
+        .replace(/^\s*Lokaal\s*$/gim, "")
+        .replace(/\n{2,}/g, "\n")
+        .trim();
+
+    // Functie als vervanging, zodat $-tekens in de tekst niet als patroon worden gelezen
+    let prompt = reviewPrompt
+        .replace('{{placeholder_original}}', () => original)
+        .replace('{{placeholder_translated}}', () => cleaned)
+        .replace('{{OpenAiGloss}}', () => compactGloss);
+
+    const maxTokens = estimateMaxTokens(originalPreProcessed) + 1000;
+    let messages = [{ role: 'user', content: prompt }];
+
+    let myLink, myKey, mymodel;
+    if (translator == "openRouter") {
+        myLink = "https://openrouter.ai/api/v1/chat/completions";
+        myKey = apikeyOpenRouter;
+        mymodel = OpenRouterModel;
+    } else if (translator == 'koboldCpp') {
+        myLink = "http://localhost:5001/v1/chat/completions";
+        mymodel = "koboldCpp";
+    } else {
+        myLink = "https://api.openai.com/v1/chat/completions";
+        myKey = apikeyOpenAI;   // let op: komt uit globale scope, geen parameter van deze functie
+        mymodel = model;
+    }
+
+    let data1;
+    if (translator == "openRouter") {
+        // Minimale set parameters: werkt voor Claude, GPT, Gemini, DeepSeek enz.
+        // Reasoning uit: reasoning-tokens tellen mee voor max_tokens en kunnen
+        // het hele budget opmaken (finish_reason "length" met lege content)
+        // Modellen met verplichte reasoning: lage effort en ruim budget,
+        // zodat er na het nadenken nog ruimte is voor het antwoord
+        const mandatory = reasoningMandatoryModels.has(mymodel);
+        data1 = {
+            model: mymodel,
+            messages,
+            max_tokens: mandatory ? maxTokens + 4000 : maxTokens,
+            temperature: 0,
+            reasoning: { effort: mandatory ? "low" : "none" },
+        };
+    } else if (mymodel === "gpt-5" || mymodel === "gpt-5-mini" || mymodel === "gpt-5-nano") {
+        data1 = {
+            model: mymodel,
+            messages,
+            max_completion_tokens: maxTokens,
+            reasoning_effort: 'minimal',
+            verbosity: 'low',
+            prompt_cache_key: 'WPTF translation',
+        };
+    } else if (["gpt-5.1", "gpt-5.1-mini", "gpt-5.1-nano", "gpt-5.4", "gpt-5.5"].includes(mymodel)) {
+        data1 = {
+            model: mymodel,
+            messages,
+            max_completion_tokens: maxTokens,
+            top_p: Number(Top_p),
+            reasoning_effort: 'none',
+            verbosity: 'low',
+            prompt_cache_key: 'WPTF translation',
+        };
+    } else if (mymodel === "gpt-5.3-chat-latest") {
+        data1 = {
+            model: mymodel,
+            messages,
+            max_completion_tokens: maxTokens,
+            top_p: Number(Top_p),
+            reasoning_effort: 'medium',
+            verbosity: 'low',
+            prompt_cache_key: 'WPTF translation',
+        };
+    } else if (mymodel === "koboldCpp") {
+        messages = [
+            { role: 'system', content: prompt },
+            { role: 'user', content: originalPreProcessed },
+            { role: 'assistant', content: "" }
+        ];
+        data1 = {
+            model: "koboldCpp",
+            messages,
+            max_tokens: maxTokens,
+            temperature: 0,
+            repeat_penalty: 1.1,
+            top_k: Number(Top_k),
+            think: false,
+        };
+    } else {
+        data1 = {
+            model: mymodel,
+            messages,
+            max_tokens: maxTokens,
+            temperature: 0,
+            top_p: Number(Top_p),
+        };
+    }
+
+    const maxAttempts = 3;
+    let lastError = "NOK";
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        let response, data;
+        try {
+            response = await fetch(myLink, {
+                body: JSON.stringify(data1),
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    Authorization: "Bearer " + myKey,
+                },
+            });
+            const isJson = response.headers.get('content-type')?.includes('application/json');
+            data = isJson ? await response.json() : null;
+        } catch (err) {
+            lastError = "Network error: " + err.message;
+            console.debug(`Review regel ${rowId}: ${lastError} (poging ${attempt}, model "${mymodel}")`);
+            await sleepMs(1000 * attempt);
+            continue;
         }
-    };
 
-    try {
-        //console.debug("myLink:",myLink)
-        const response = await fetch(myLink, {
-            body: JSON.stringify(data1),
-            method: "POST",
-            headers: {
-                "content-type": "application/json",
-                Authorization: "Bearer " + myKey,
-            },
-        });
-
-        const isJson = response.headers.get('content-type')?.includes('application/json');
-        const data = isJson ? await response.json() : null;
-        //console.debug("Review response data:", data);
         if (!response.ok) {
-            errorstate = "NOK";
             const statusCode = response.status;
-            if (statusCode == 400) { errorstate = "Error 400"; if (editor) messageBox("error", "Error 400:" + data?.error?.message); }
-            else if (statusCode == 401) { errorstate = "Error 401"; if (editor) messageBox("error", "Error 401 Authorization failed."); }
-            else if (statusCode == 404) { errorstate = "Error 404"; alert("Error 404 The requested resource could not be found."); }
-            else if (statusCode == 429) { errorstate = "Error 429"; if (editor) messageBox("error", "Model " + mymodel + " is overloaded."); }
-            else if (statusCode == 456) { errorstate = "Error 456"; }
-            else if (statusCode == 503) { errorstate = "Error 503"; messageBox("error", "The server cannot handle the request"); }
-            else { errorstate = "NOK"; if (editor) messageBox("error", "Uncaught error: " + statusCode); }
-            return errorstate;
+            lastError = "Error " + statusCode + (data?.error?.message ? ": " + data.error.message : "");
+
+            // Model verplicht reasoning en weigert effort "none":
+            // onthouden en direct opnieuw met lage effort en ruimer budget (telt niet als poging)
+            if (statusCode == 400 && data1.reasoning?.effort === "none" && /reasoning/i.test(lastError)) {
+                reasoningMandatoryModels.add(mymodel);
+                console.debug(`Model "${mymodel}" verplicht reasoning; vanaf nu effort "low"`);
+                data1.reasoning = { effort: "low" };
+                data1.max_tokens = maxTokens + 4000;
+                attempt--;
+                continue;
+            }
+            console.debug(`Review regel ${rowId}: ${lastError} (poging ${attempt}, model "${mymodel}")`);
+            if (statusCode == 429 || statusCode >= 500) {
+                await sleepMs(2000 * attempt);   // tijdelijk probleem: opnieuw proberen
+                continue;
+            }
+            // 400 / 401 / 404: opnieuw proberen heeft geen zin
+            if (editor) {
+                if (statusCode == 401) messageBox("error", "Error 401 Authorization failed.");
+                else messageBox("error", lastError);
+            }
+            setPreviewStatus(preview, '\u{274C}');
+            addPreviewNote(preview, 'review-reason', 'font-size: 0.75em; color: #e53e3e; margin-top: 4px; font-style: italic;', lastError);
+            return "Error " + statusCode;
         }
 
-        errorstate = "OK";
-        const open_ai_response = data.choices[0];
-        if (typeof open_ai_response.message.content !== 'undefined' && open_ai_response.message.content !== null) {
-            let text = open_ai_response.message.content;
-            //console.debug("Review text response:", text);
-            //console.debug("message:", open_ai_response.message)
-            if ( text !="" && text.indexOf("Yes") !== -1) {
-                // Remove existing checkmark if present then add fresh one
-                if (preview.innerText.startsWith('\u{2705}')) {
-                    //preview.innerHTML = preview.innerHTML.replace('\u{2705}', "");
-                    preview.innerText = preview.innerHTML.replace('\u{2705}', "");
-                }
-                // Remove any previous reason element if the row was re-reviewed
-                const existingReason = preview.querySelector('.review-reason');
-                if (existingReason) existingReason.remove();
-                //preview.innerHTML = '\u{2705}' + " " + preview.innerHTML;
-                preview.innerText = '\u{2705}' + " " + preview.innerText;
-            } else {
-                // Extract reason after "No: "
-                // Reason: alles na "No:" tot aan de Correction-regel (of einde)
-                const reasonMatch = text.match(/No[,:]?\s*([\s\S]*?)(?:\n\s*Correction\s*:|$)/i);
-                const reason = reasonMatch && reasonMatch[1] ? reasonMatch[1].trim() : "No reason provided";
+        // Succesvol antwoord
+        // Loggen welk model gevraagd is en welk model/provider daadwerkelijk antwoordde
+       // console.debug(`Review regel ${rowId}: gevraagd model "${mymodel}", antwoord van model "${data?.model ?? "?"}"` +
+        //    (data?.provider ? ` via provider "${data.provider}"` : "") +
+         //   ` | reasoning: ${JSON.stringify(data1.reasoning ?? "n.v.t.")}` +
+         //   ` | tokens: ${data?.usage?.completion_tokens ?? "?"} output` +
+         //   (data?.usage?.completion_tokens_details?.reasoning_tokens != null
+         //       ? `, waarvan ${data.usage.completion_tokens_details.reasoning_tokens} reasoning` : "") +
+         //   ` | finish_reason: ${data?.choices?.[0]?.finish_reason ?? "?"}`);
 
-                // Correction: de volledige verbeterde vertaling
-                const correctionMatch = text.match(/Correction\s*:\s*([\s\S]*)$/i);
-                const correction = correctionMatch && correctionMatch[1] ? correctionMatch[1].trim() : null;
+        const choice = data?.choices?.[0];
+        const text = choice?.message?.content;
 
-                if (preview.innerText.startsWith('\u{26A0}')) {
-                    preview.innerText = preview.innerText.replace('\u{26A0}', "");
-                }
-                // Verwijder vorige elementen om dubbelingen te voorkomen
-                const existingReason = preview.querySelector('.review-reason');
-                if (existingReason) existingReason.remove();
-                const existingCorrection = preview.querySelector('.review-correction');
-                if (existingCorrection) existingCorrection.remove();
-
-                preview.innerText = '\u{26A0}' + " " + preview.innerText;
-
-                // Reden onder de vertaling
-                const reasonElem = document.createElement('div');
-                reasonElem.className = 'review-reason';
-                reasonElem.style.cssText = 'font-size: 0.75em; color: #e53e3e; margin-top: 4px; font-style: italic;';
-                reasonElem.innerText = reason;
-                preview.appendChild(reasonElem);
-
-                // Voorgestelde correctie tonen (indien aanwezig)
-                if (correction) {
-                    let myEditor = document.querySelector(`#editor-${rowId}`);
-                    let myTranslatedText = myEditor.querySelector("div.textareas.active .foreign-text");
-
-                    if (myTranslatedText != 'undefined') {
-                        //console.debug("myEditor:", myTranslatedText.value)
-                        myTranslatedText.value = correction
-                    }
-                    const correctionElem = document.createElement('div');
-                    correctionElem.className = 'review-correction';
-                    correctionElem.style.cssText = 'font-size: 0.8em; color: #2f855a; margin-top: 4px;';
-                    correctionElem.innerText = correction;
-                    preview.appendChild(correctionElem);
-                }
+        if (typeof text !== "string" || text.trim() === "") {
+            // Afgekapt door reasoning: nog een keer met een veel ruimer budget
+            if (choice?.finish_reason === "length" && attempt < maxAttempts) {
+                const current = data1.max_tokens ?? data1.max_completion_tokens ?? maxTokens;
+                const bigger = current + 4000;
+                if ("max_completion_tokens" in data1) data1.max_completion_tokens = bigger;
+                else data1.max_tokens = bigger;
+                console.debug(`Review regel ${rowId}: afgekapt, opnieuw met ${bigger} tokens`);
+                continue;
             }
+            const why = choice?.finish_reason === "length"
+                ? "Antwoord afgekapt (max_tokens te laag)"
+                : "Leeg antwoord ontvangen";
+            //console.debug(`Review regel ${rowId}: ${why}`, data);
+            setPreviewStatus(preview, '\u{2753}');
+            addPreviewNote(preview, 'review-reason', 'font-size: 0.75em; color: #b7791f; margin-top: 4px; font-style: italic;', why);
+            return "NOK";
+        }
+
+        const result = parseReview(text);
+
+        if (result.verdict === "ok") {
+            setPreviewStatus(preview, '\u{2705}');
+            setMyCheckBox(rowId);
+            errorstate = "OK";
+        } else if (result.verdict === "nok") {
+            setPreviewStatus(preview, '\u{26A0}');
+            addPreviewNote(preview, 'review-reason', 'font-size: 0.75em; color: #e53e3e; margin-top: 4px; font-style: italic;', result.reason);
+
+            if (result.correction) {
+                const myEditor = document.querySelector(`#editor-${rowId}`);
+                const myTranslatedText = myEditor?.querySelector("div.textareas.active .foreign-text");
+                if (myTranslatedText) {
+                    myTranslatedText.value = result.correction;
+                } else {
+                    console.debug(`Review regel ${rowId}: tekstveld voor correctie niet gevonden`);
+                }
+                addPreviewNote(preview, 'review-correction', 'font-size: 0.8em; color: #2f855a; margin-top: 4px;', result.correction);
+            }
+            errorstate = "OK";
         } else {
-            console.debug("No text received!");
+            // Model hield zich niet aan het antwoordformaat
+            console.debug(`Review regel ${rowId}: onverwacht antwoord:`, text);
+            setPreviewStatus(preview, '\u{2753}');
+            addPreviewNote(preview, 'review-reason', 'font-size: 0.75em; color: #b7791f; margin-top: 4px; font-style: italic;', result.reason);
             errorstate = "NOK";
         }
-
-        return errorstate;
-
-    } catch (err) {
-        console.error("reviewTransAI fetch failed:", err);
-        errorstate = "NOK";
         return errorstate;
     }
+
+    // Alle pogingen mislukt
+    if (editor) messageBox("error", "Review mislukt na " + maxAttempts + " pogingen: " + lastError);
+    setPreviewStatus(preview, '\u{274C}');
+    addPreviewNote(preview, 'review-reason', 'font-size: 0.75em; color: #e53e3e; margin-top: 4px; font-style: italic;', lastError);
+    return "NOK";
 }

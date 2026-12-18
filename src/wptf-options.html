@@ -708,6 +708,7 @@
                     <div class="form-input">
                         <select title="Select a model for Meta" name="MetaSel" id="MetaSelect">
                             <option value="muse-ember-1.0">muse-ember-1.0</option>
+                            <option value="muse-ember-1.0">muse-ember-1.1</option>
                             <option value="muse-spark-1.3">muse-spark-1.3 more expensive</option>
 
                         </select>
@@ -1020,198 +1021,202 @@
                 </td>
             </tr>
         </table>
-    <div class="form-input">
-        <label for="text_openai_prompt">AI prompt</label>
-        <span class="tooltip" data-tooltip="With the value of this field the prompt will be populated for OpenAi and Mistral">?</span>
-        <button type="button" class="load-prompt" data-prompt="openAI" title="Load openAI prompt">📂</button>
-        <button type="button" class="load-prompt" data-prompt="Cerebras" title="Load Cerebras prompt">📂</button>
-        <button type="button" class="load-prompt" data-prompt="Groq" title="Load Groq prompt">📂</button>
-        <button type="button" class="import-prompt" data-prompt="openAI" title="Import from file">📥</button>
-        <button type="button" class="backup-prompt" data-prompt="openAI" title="Backup to file openAI">💾</button>
-        <button type="button" class="backup-prompt" data-prompt="Cerebras" title="Backup to file Cerebras">💾</button>
-        <button type="button" class="backup-prompt" data-prompt="Groq" title="Backup to file Groq">💾</button>
-        <textarea id="text_openai_prompt"></textarea>
-    </div>
-    <div class="form-input">
-        <label for="text_openai_review">AI review prompt</label>
-        <span class="tooltip" data-tooltip="With the value of this field the review prompt will be populated">?</span>
-        <textarea id="text_openai_review"></textarea>
-    </div>
-    <div class="form-input">
-        <label for="text_claude_prompt">Claude prompt</label>
-        <span class="tooltip" data-tooltip="With the value of this field the prompt for Claude will be populated">?</span>
-        <button type="button" class="load-prompt" data-prompt="Claude" title="Load Claude prompt">📂</button>
-        <button type="button" class="import-prompt" data-prompt="Claude" title="Import from file Claude">📥</button>
-        <button type="button" class="backup-prompt" data-prompt="Claude" title="Backup to file Claude">💾</button>
-        <textarea id="text_claude_prompt"></textarea>
-    </div>
-    <div class="form-input">
-        <label for="text_ollama_prompt">Ollama/LMstudio prompt</label>
-        <span class="tooltip" data-tooltip="With the value of this field the prompt for Ollama will be populated">?</span>
-        <button type="button" class="load-prompt" data-prompt="Ollama" title="Load from file Ollama">📂</button>
-        <button type="button" class="load-prompt" data-prompt="LMStudio" title="Load from file LMStudio">📂</button>
-        <button type="button" class="backup-prompt" data-prompt="Ollama" title="Backup to file Ollama">💾</button>
-        <button type="button" class="backup-prompt" data-prompt="LMStudio" title="Backup to file LMStudio">💾</button>
-        <textarea id="text_ollama_prompt"></textarea>
-    </div>
-    <div class="form-input">
-        <label for="text_gemini_prompt">Gemini prompt</label>
-        <span class="tooltip" data-tooltip="With the value of this field the prompt for Gemini will be populated">?</span>
-        <button type="button" class="load-prompt" data-prompt="Gemini" title="Load from file Gemini">📂</button>
-        <button type="button" class="import-prompt" data-prompt="Gemini" title="Import from file Gemini">📥</button>
-        <button type="button" class="backup-prompt" data-prompt="Gemini" title="Backup to file Gemini">💾</button>
-        <textarea id="text_gemini_prompt"></textarea>
-    </div>
-    <div class="form-input">
-        <label for="text_pre_verbs">Pre Translation Replace</label>
-        <span class="tooltip" data-tooltip="With this table you can replace verbs before sending them to the translator API">?</span>
-        <textarea id="text_pre_verbs">Your,Je
+        <div class="form-input">
+            <label for="text_openai_prompt">AI prompt</label>
+            <span class="tooltip" data-tooltip="With the value of this field the prompt will be populated for OpenAi and Mistral">?</span>
+            <button type="button" class="load-prompt" data-prompt="openAI" title="Load openAI prompt">📂</button>
+            <button type="button" class="load-prompt" data-prompt="Cerebras" title="Load Cerebras prompt">📂</button>
+            <button type="button" class="load-prompt" data-prompt="Groq" title="Load Groq prompt">📂</button>
+            <button type="button" class="import-prompt" data-prompt="openAI" title="Import from file">📥</button>
+            <button type="button" class="backup-prompt" data-prompt="openAI" title="Backup to file openAI">💾</button>
+            <button type="button" class="backup-prompt" data-prompt="Cerebras" title="Backup to file Cerebras">💾</button>
+            <button type="button" class="backup-prompt" data-prompt="Groq" title="Backup to file Groq">💾</button>
+            <textarea id="text_openai_prompt"></textarea>
+        </div>
+        <div class="form-input">
+            <label for="text_openai_review">AI review prompt</label>
+            <span class="tooltip" data-tooltip="With the value of this field the review prompt will be populated">?</span>
+            <textarea id="text_openai_review"></textarea>
+        </div>
+        <div class="form-input">
+            <label for="text_claude_prompt">Claude prompt</label>
+            <span class="tooltip" data-tooltip="With the value of this field the prompt for Claude will be populated">?</span>
+            <button type="button" class="load-prompt" data-prompt="Claude" title="Load Claude prompt">📂</button>
+            <button type="button" class="import-prompt" data-prompt="Claude" title="Import from file Claude">📥</button>
+            <button type="button" class="backup-prompt" data-prompt="Claude" title="Backup to file Claude">💾</button>
+            <textarea id="text_claude_prompt"></textarea>
+        </div>
+        <div class="form-input">
+            <label for="text_ollama_prompt">Ollama/LMstudio prompt</label>
+            <span class="tooltip" data-tooltip="With the value of this field the prompt for Ollama will be populated">?</span>
+            <button type="button" class="load-prompt" data-prompt="Ollama" title="Load from file Ollama">📂</button>
+            <button type="button" class="load-prompt" data-prompt="LMStudio" title="Load from file LMStudio">📂</button>
+            <button type="button" class="backup-prompt" data-prompt="Ollama" title="Backup to file Ollama">💾</button>
+            <button type="button" class="backup-prompt" data-prompt="LMStudio" title="Backup to file LMStudio">💾</button>
+            <textarea id="text_ollama_prompt"></textarea>
+        </div>
+        <div class="form-input">
+            <label for="text_gemini_prompt">Gemini prompt</label>
+            <span class="tooltip" data-tooltip="With the value of this field the prompt for Gemini will be populated">?</span>
+            <button type="button" class="load-prompt" data-prompt="Gemini" title="Load from file Gemini">📂</button>
+            <button type="button" class="import-prompt" data-prompt="Gemini" title="Import from file Gemini">📥</button>
+            <button type="button" class="backup-prompt" data-prompt="Gemini" title="Backup to file Gemini">💾</button>
+            <textarea id="text_gemini_prompt"></textarea>
+        </div>
+        <div class="form-input">
+            <label for="text_pre_verbs">Pre Translation Replace</label>
+            <span class="tooltip" data-tooltip="With this table you can replace verbs before sending them to the translator API">?</span>
+            <textarea id="text_pre_verbs">Your,Je
 You,Je
             </textarea>
-    </div>
-    <div class="form-input">
-        <label for="text_verbs">Post Translation Replace</label>
-        <span class="tooltip" data-tooltip="With this table you can replace verbs after sending them to the translator API">?</span>
-        <textarea id="text_verbs">wrong1,right1
+        </div>
+        <div class="form-input">
+            <label for="text_verbs">Post Translation Replace</label>
+            <span class="tooltip" data-tooltip="With this table you can replace verbs after sending them to the translator API">?</span>
+            <textarea id="text_verbs">wrong1,right1
             </textarea>
-    </div>
-    <div class="form-input">
-        <label for="text_ignore_verbs">Spellcheck ignore words</label>
-        <span class="tooltip" data-tooltip="With this table you can ignore verbs for spellchecking">?</span>
-        <textarea id="text_ignore_verbs">WooCommerce
+        </div>
+        <div class="form-input">
+            <label for="text_ignore_verbs">Spellcheck ignore words</label>
+            <span class="tooltip" data-tooltip="With this table you can ignore verbs for spellchecking">?</span>
+            <textarea id="text_ignore_verbs">WooCommerce
             </textarea>
-    </div>
-    <fieldset>
-        <label class="form-input">
-            <span for="export_verbs">Export post translation verbs </span>
-            <button type="button" id="exportverbs">Export verbs</button>
-        </label>
-    </fieldset>
-    <fieldset>
-        <label id="dvImportSegments" class="fileupload ">
-            <span>Upload post translation replace CSV File</span>
-            <input id="importPost" type="file" />
-        </label>
-    </fieldset>
-    <br />
-    <table style="width: 100%; table-layout: fixed;">
-        <tr>
-            <td style="width:550px">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="Auto-LT-spellcheck">
-                    <span>Auto spellcheck after pagecheck</span>
-                </label>
-            </td>
-            <td style="padding-left: 5%;">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="no-period">
-                    <span>No period</span>
-                </label>
+        </div>
+        <fieldset>
+            <label class="form-input">
+                <span for="export_verbs">Export post translation verbs </span>
+                <button type="button" id="exportverbs">Export verbs</button>
+            </label>
+        </fieldset>
+        <fieldset>
+            <label id="dvImportSegments" class="fileupload ">
+                <span>Upload post translation replace CSV File</span>
+                <input id="importPost" type="file" />
+            </label>
+        </fieldset>
+        <br />
+        <table style="width: 100%; table-layout: fixed;">
+            <tr>
+                <td style="width:550px">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="Auto-LT-spellcheck">
+                        <span>Auto spellcheck after pagecheck</span>
+                    </label>
+                </td>
+                <td style="padding-left: 5%;">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="no-period">
+                        <span>No period</span>
+                    </label>
 
-            </td>
+                </td>
 
-        </tr>
-    </table>
-    <table style="width: 100%; table-layout: fixed;">
-        <tr>
-            <td style="width:550px">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="Auto-review-OpenAI">
-                    <span>Auto review with OpenAi after pagecheck</span>
-                </label>
-            </td>
-            <td style="padding-left: 5%;">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="debugmode">
-                    <span>Debug mode</span>
-                </label>
-            </td>
-        </tr>
-    </table>
-    <table style="width: 100%; table-layout: fixed;">
-        <tr>
-            <td style="width:550px">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="comp-translations">
-                    <span>Compare translations</span>
-                </label>
-            </td>
-            <td style="padding-left: 5%;">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="NoUI">
-                    <span>No UI translation</span>
-                </label>
-            </td>
-        </tr>
-    </table>
-    <table style="width: 100%; table-layout: fixed;">
-        <tr>
-            <td style="width:550px">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="show-convertToLower">
-                    <span>Convert words to lowercase except first word</span>
-                </label>
-            </td>
-            <td style="padding-left: 5%;">
-                <label class="labeled-checkbox">
-                    <input type="checkbox" id="noChevrons">
-                    <span>Remove chevrons</span>
-                </label>
-            </td>
-        </tr>
-    </table>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="Force-formal">
-        <span>Force to use formal tone</span>
-    </label>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="show-glotDictGlos">
-        <span>Show GlotDict</span>
-    </label>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="show-history">
-        <span>Show history</span>
-    </label>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="use-default-glossary">
-        <span>Use default glossary</span>
-    </label>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="use-strict-validation">
-        <span>Use strict validation</span>
-    </label>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="auto-copy-clipboard">
-        <span>auto copy to clipboard</span>
-    </label>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="disable-auto-close">
-        <span>Disable autoclose editor</span>
-    </label>
-    <label class="labeled-checkbox">
-        <input type="checkbox" id="ollama-local">
-        <span>Use local Ollama</span>
-    </label>
-    <br />
-    <table id="footer">
-        <tr>
-            <td>
-                <div class="savebutton">
-                    <input id="save" type="button" value="Save" />
-                </div>
-            </td>
-            <td>
-                <div class="wptf-info">
-                    <a rel="noopener" href="https://github.com/vibgyj/WPTranslationFiller/wiki" target="_blank">Wiki documentation</a>
-                </div>
-            </td>
-            <td>
-                <div class="wptf-info">
-                    <a href="#" id="show-changelog-link">View Changelog</a>
-                </div>
-            </td>
-        </tr>
-    </table>
+            </tr>
+        </table>
+        <table style="width: 100%; table-layout: fixed;">
+            <tr>
+                <td style="width:550px">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="Auto-review-OpenAI">
+                        <span>Auto review with OpenAi after pagecheck</span>
+                    </label>
+                </td>
+                <td style="padding-left: 5%;">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="debugmode">
+                        <span>Debug mode</span>
+                    </label>
+                </td>
+            </tr>
+        </table>
+        <table style="width: 100%; table-layout: fixed;">
+            <tr>
+                <td style="width:550px">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="comp-translations">
+                        <span>Compare translations</span>
+                    </label>
+                </td>
+                <td style="padding-left: 5%;">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="NoUI">
+                        <span>No UI translation</span>
+                    </label>
+                </td>
+            </tr>
+        </table>
+        <table style="width: 100%; table-layout: fixed;">
+            <tr>
+                <td style="width:550px">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="show-convertToLower">
+                        <span>Convert words to lowercase except first word</span>
+                    </label>
+                </td>
+                <td style="padding-left: 5%;">
+                    <label class="labeled-checkbox">
+                        <input type="checkbox" id="noChevrons">
+                        <span>Remove chevrons</span>
+                    </label>
+                </td>
+            </tr>
+        </table>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="Force-formal">
+            <span>Force to use formal tone</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="show-glotDictGlos">
+            <span>Show GlotDict</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="show-history">
+            <span>Show history</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="use-default-glossary">
+            <span>Use default glossary</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="use-strict-validation">
+            <span>Use strict validation</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="auto-copy-clipboard">
+            <span>auto copy to clipboard</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="disable-auto-close">
+            <span>Disable autoclose editor</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="disable-validation">
+            <span>Disable validation</span>
+        </label>
+        <label class="labeled-checkbox">
+            <input type="checkbox" id="ollama-local">
+            <span>Use local Ollama</span>
+        </label>
+        <br />
+        <table id="footer">
+            <tr>
+                <td>
+                    <div class="savebutton">
+                        <input id="save" type="button" value="Save" />
+                    </div>
+                </td>
+                <td>
+                    <div class="wptf-info">
+                        <a rel="noopener" href="https://github.com/vibgyj/WPTranslationFiller/wiki" target="_blank">Wiki documentation</a>
+                    </div>
+                </td>
+                <td>
+                    <div class="wptf-info">
+                        <a href="#" id="show-changelog-link">View Changelog</a>
+                    </div>
+                </td>
+            </tr>
+        </table>
     </div>
 </body>
 </html>

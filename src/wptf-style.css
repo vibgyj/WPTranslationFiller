@@ -1573,17 +1573,27 @@ table.translations tr.row_filler_status {
     text-align: right;
     display:none;
 }
-table.translations th.priority, table.translations td.priority {
-    padding: 0px !important;
-    width: 6% !important;
+/* was: table.translations th.priority, table.translations td.priority { */
+#translations > thead th.gp-column-priority,
+#translations > tbody > tr > td.priority {
     display: table-cell !important;
-    font-size: 15px !important;
+    width: 5.5em !important;
+    min-width: 5.5em !important;
+    max-width: 6em !important;
+    padding: 0.25em !important;
     text-align: center !important;
     line-height: 1.6 !important;
-    padding: 0.5em !important;
-    /* vertical-align: middle !important; */
     font-weight: 700 !important;
+    font-size: 14px !important;
     color: #fff !important;
+}
+
+/* Koptekst mag de kolom niet breder maken */
+#translations > thead th.gp-column-priority {
+    font-size: 12px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 table.translations .gp-column-priority {

@@ -760,8 +760,7 @@ async function translatePageGroq(
         if (item.pluralForms) {
             for (let fi = 0; fi < item.pluralForms.length; fi++) {
                 const form = item.pluralForms[fi];
-                //const preprocessed = await preProcessOriginal(form.original, replacePreVerb, "groq");
-                                            
+                const preprocessed = await preProcessOriginal(form.original, replacePreVerb, "groq");         
                 const finalText = await postProcessTranslation(form.original, form.translation, replaceVerb, preprocessed, "groq", convertToLower, spellCheckIgnore, locale,"", mycontext = "");
                 await processTransl(
                     form.original, finalText, destlang, item.record,

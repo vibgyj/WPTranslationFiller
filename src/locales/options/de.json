@@ -138,5 +138,6 @@
   "Use local Ollama": "Lokales Ollama verwenden",
   "Save": "Speichern",
   "Wiki documentation": "Wiki-Dokumentation",
-  "View Changelog": "Änderungsprotokoll anzeigen"
+  "View Changelog": "Änderungsprotokoll anzeigen",
+  "Disable validation": "Validierung deaktivieren"
 }

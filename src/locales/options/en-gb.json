@@ -138,5 +138,6 @@
   "Use local Ollama": "Use local Ollama",
   "Save": "Save",
   "Wiki documentation": "Wiki documentation",
-  "View Changelog": "View Changelog"
+  "View Changelog": "View Changelog",
+  "Disable validation": "Disable validation"
 }

@@ -138,5 +138,6 @@
 	"Use local Ollama": "Bruk lokal Ollama",
 	"Save": "Lagre",
 	"Wiki documentation": "Wiki-dokumentasjon",
-	"View Changelog": "Vis endringslogg"
+	"View Changelog": "Vis endringslogg",
+	"Disable validation": "Deaktiver validering"
 }

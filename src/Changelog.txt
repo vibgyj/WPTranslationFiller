@@ -188,3 +188,16 @@ Version 4.1.5 Fixed Google translation not working anymore
 Version 4.1.5 Fixed openAi not replacing the vars back properly
 Version 4.1.5 Fixed translation issue with Cerebras
 Version 4.1.6 Fixed various API translation issues
+Version 4.1.7 Fixed a problem with a local plural when translating with groq, the var prereplace was not popultated
+Version 4.1.7 Fixed populateWithLocal was no longer working due to missing parameters, now it will work again
+Version 4.1.7 Added missing glossary messages after starting the extension. The message is now translated
+Version 4.1.8 Fixed a styling problem if the glossary was not loaded
+Version 4.1.9 Screen format changing did not work properly, now it will change the screen format properly
+Version 4.1.10 Added new parameter to suppress validation, this way you can disable validation if you want to
+Version 4.1.10 Improved the speed of pagevalidation
+Version 4.1.11 Fixed a problem with the checkGlossary function, it was not checking 'sitbeheer', now it will check the whole word
+Version 4.1.11 Fixed not replacing Codevarxx
+Version 4.1.11 Fixed false positives
+Version 4.1.11 Fixed review of translations, it was no longer working as intended
+Version 4.1.12 Fixed formal conversion in checkpage, it was not converting properly, now it will convert properly
+Version 4.1.12 Improved the function checkGlossary, it was not checking the whole word, now it will check the whole word

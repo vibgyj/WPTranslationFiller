@@ -326,7 +326,9 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
                     }
                     translated = true
                     foundTM++
-                   // await mark_as_translated(rowId, current, translated, preview)
+                    // await mark_as_translated(rowId, current, translated, preview)
+                    translatedText = replaceVerbInTranslation(original, translatedText, replaceVerb, debug = false, formal)
+                    console.debug("translatedText:", translatedText)
                     let mytranslatedText = await  postProcessTranslation(original, translatedText, replaceVerb, translatedText, "populateWithTM", convertToLower, spellCheckIgnore, locale);
                     //console.debug("mytranslatedText:", mytranslatedText)
                     await processTransl(original, mytranslatedText, locale, record, rowId, transtype, plural_line, locale, false, current)
