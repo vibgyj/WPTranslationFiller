@@ -6741,6 +6741,8 @@ function hideUntranslatedPreviewRows() {
 
 /* ---------- Improved bulkSave + saveLocal_2 (drop-in replacement) ---------- */
 
+/* ---------- bulkSave + saveLocal_2: saves directly, without opening the editor ---------- */
+
 async function bulkSave(noDiff, bulk_timer) {
     // Keep original behavior: if no checkboxes selected, ask to select all.
     const is_pte = document.querySelector("#bulk-actions-toolbar-top") !== null;
@@ -6762,7 +6764,8 @@ async function bulkSave(noDiff, bulk_timer) {
             if (e === "confirm") {
                 setmyCheckBox(e);
                 await setToonDiff({ toonDiff: noDiff });
-                await saveLocal_2(bulk_timer);
+                // "Select all" only saves rows filled by WPTF, it never approves existing suggestions
+                await saveLocal_2(bulk_timer, false);
             } else {
                 messageBox("info", "Bulk save cancelled");
             }
@@ -6770,264 +6773,211 @@ async function bulkSave(noDiff, bulk_timer) {
     } else {
         // proceed with the rows already selected
         await setToonDiff({ toonDiff: noDiff });
-        await saveLocal_2(bulk_timer);
+        await saveLocal_2(bulk_timer, true);
     }
 }
 
-/* saveLocal_2: main loop and utilities */
-async function saveLocal_2(bulk_timer = 0) {
-    const debug = false;
-    const perfNow = () => performance.now();
+// $gp_editor_options lives in the page and is not visible to a content script,
+// so read it from the inline script GlotPress prints.
+function getGlotPressOptions() {
+    for (const script of document.querySelectorAll("script:not([src])")) {
+        const match = script.textContent.match(/\$gp_editor_options\s*=\s*(\{[\s\S]*?\})\s*;/);
+        if (match) {
+            try {
+                return JSON.parse(match[1]);
+            } catch (e) {
+                console.debug("Cannot parse $gp_editor_options:", e);
+            }
+        }
+    }
+    return null;
+}
+
+// Same request as GlotPress sends itself. Returns the raw text, throws on an HTTP error.
+async function postToGlotPress(url, params) {
+    const response = await fetch(new URL(url, window.location.href).href, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        body: params,
+        signal: AbortSignal.timeout(30000)
+    });
+    const text = await response.text();
+    if (!response.ok) {
+        throw new Error(text.trim() || `HTTP ${response.status}`);
+    }
+    updateGlotPressCounts(response.headers.get("X-GlotPress-Filter-Counts"));
+    return text;
+}
+
+// Keep the counters above the table (Waiting, Current, ...) up to date
+function updateGlotPressCounts(header) {
+    if (!header) return;
+    try {
+        for (const [filter, count] of Object.entries(JSON.parse(header))) {
+            const link = document.querySelector(`#upper-filters-toolbar a[data-filter="${filter}"]`);
+            const oldCount = link?.getAttribute("data-count");
+            if (!oldCount) continue;
+            const text = link.textContent;
+            const position = text.lastIndexOf(oldCount);
+            if (position === -1) continue;
+            link.textContent = text.slice(0, position) + count + text.slice(position + oldCount.length);
+            link.setAttribute("data-count", count);
+        }
+    } catch (e) {
+        console.debug("Cannot update the counters:", e);
+    }
+}
+
+// Replace the preview and editor row by the rows the server returned
+function replaceGlotPressRow(preview, editor, html) {
+    if (getComputedStyle(editor).display !== "none") {
+        // The user has this editor open: let GlotPress close it before the row disappears
+        editor.querySelector(".panel-header-actions__cancel")?.click();
+    }
+    // The existing observer (gd_wait_table_alter) colors the new row and adds the "Bulk" cell for non PTE
+    editor.insertAdjacentHTML("afterend", html);
+    preview.remove();
+    editor.remove();
+}
+
+/* saveLocal_2: main loop. includeWaiting: also approve ticked rows WPTF did not fill itself */
+async function saveLocal_2(bulk_timer = 0, includeWaiting = false) {
+    const options = getGlotPressOptions();
+    if (!options?.url || !options?.set_status_url) {
+        await messageBox("error", __("Bulk save: GlotPress settings not found on this page."));
+        return;
+    }
+
     StartObserver = false;
-    enableInterceptSuggestions();
 
     // Progress bar insertion (keeps your original UI)
-    //const template = `
-    //<div class="indeterminate-progress-bar">
-       // <div class="indeterminate-progress-bar__progress"></div>
-    //</div>`;
-    const myheader = document.querySelector('#wpadminbar');
+    const template = `
+    <div class="indeterminate-progress-bar">
+        <div class="indeterminate-progress-bar__progress"></div>
+    </div>`;
     let progressbar = document.querySelector(".indeterminate-progress-bar");
-    if (progressbar == null && myheader) {
-        progressbar = createProgressBar();
-        myheader.after(progressbar);
-        progressbar.style.display = 'block';
-    } else if (progressbar) {
-        progressbar.style.display = 'block';
-    }
-
-    // Helper: wait for a selector (MutationObserver) with timeout.
-    // If your global waitForMyElement exists, prefer that (keeps compatibility).
-    async function waitForSelector(selector, timeoutMs = 5000) {
-        if (typeof waitForMyElement === "function") {
-            // keep using existing helper if available (preserves original logging/ids)
-            try {
-                const res = await waitForMyElement(selector, timeoutMs);
-                return res;
-            } catch (e) {
-                return "Time-out reached";
-            }
-        }
-
-        return new Promise((resolve) => {
-            const el = document.querySelector(selector);
-            if (el) return resolve(el);
-
-            const observer = new MutationObserver(() => {
-                const found = document.querySelector(selector);
-                if (found) {
-                    observer.disconnect();
-                    resolve(found);
-                }
-            });
-            observer.observe(document.documentElement || document.body, {
-                childList: true,
-                subtree: true,
-            });
-
-            setTimeout(() => {
-                observer.disconnect();
-                resolve("Time-out reached");
-            }, timeoutMs);
-        });
-    }
-
-    // Collect checked preview rows (keeps the original selector semantics)
-    const checkedRows = Array.from(document.querySelectorAll('.wptf-translated input[type="checkbox"]:checked'))
-        .map(cb => cb.closest('.wptf-translated'))
-        .filter(row => row !== null);
-
-    let counter = 0;    // saved count
-    let line_read = 0;  // read count
-    let My1copyClip = false;
-
-    // Process each preview row serially
-    for (const preview of checkedRows) {
-        try {
-            const success = await processRow(preview); // returns true if saved
-            if (success) counter++;
-        } catch (err) {
-            // Always continue to next row
-            if (debug) console.debug("processRow threw:", err);
-        }
-
-        // Wait bulk_timer ms before next row (if requested)
-        if (bulk_timer > 0) {
-            if (debug) console.debug(`Waiting ${bulk_timer} ms before next row...`);
-            await new Promise(res => setTimeout(res, bulk_timer));
-        }
-    }
-
-    // Final cleanup & summary
-    // The command below makes the screen empty
-    hideIncompletePreviewRows();
-    hideUntranslatedPreviewRows();
-    disableInterceptSuggestions();
-
-    progressbar = document.querySelector(".indeterminate-progress-bar");
     if (progressbar) {
-        progressbar.style.display = "none";
-        StartObserver = true;
-        const read = __("We have read:");
-        const saved = __(" records and saved:");
-        await messageBox("info", `${read} ${line_read} ${saved} ${counter}`);
-        if (My1copyClip) autoCopyClipBoard = true;
+        progressbar.style.display = 'block';
     } else {
-        if (debug) console.debug("no progressbar!");
+        document.querySelector('#wpadminbar')?.insertAdjacentHTML('afterend', template);
     }
 
-    /* ---------------- processRow: handles one preview row ---------------- */
+    const checkedRows = Array.from(document.querySelectorAll('#translations tr.preview'))
+        .filter(row => row.querySelector('.checkbox input:checked, .myCheckBox input:checked'))
+        .filter(row => row.classList.contains("wptf-translated") ||
+            (includeWaiting && row.classList.contains("status-waiting") && getApproveButton(getEditor(row))));
+
+    let counter = 0;      // saved count
+    const failed = [];    // { preview, original, reason }
+
+    try {
+        for (const [index, preview] of checkedRows.entries()) {
+            // Wait bulk_timer ms between the rows (if requested)
+            if (index > 0 && bulk_timer > 0) {
+                await new Promise(res => setTimeout(res, bulk_timer));
+            }
+            try {
+                await processRow(preview);
+                counter++;
+            } catch (err) {
+                // Always continue to next row
+                const original = getEditor(preview)?.querySelector("span.original-raw")?.textContent || preview.id;
+                failed.push({ preview, original, reason: err.message || String(err) });
+                console.debug("Bulk save failed for", preview.id, err);
+            }
+        }
+    } finally {
+        // The commands below make the screen empty
+        hideIncompletePreviewRows();
+        hideUntranslatedPreviewRows();
+        // but keep the rows that were not saved visible
+        failed.forEach(({ preview }) => preview.style.removeProperty("display"));
+
+        progressbar = document.querySelector(".indeterminate-progress-bar");
+        if (progressbar) progressbar.style.display = "none";
+        StartObserver = true;
+    }
+
+    let message = `${__("We have read:")} ${checkedRows.length} ${__(" records and saved:")} ${counter}`;
+    if (failed.length > 0) {
+        const escapeText = (text) => {
+            const div = document.createElement("div");
+            div.textContent = text.length > 100 ? text.slice(0, 100) + "…" : text;
+            return div.innerHTML;
+        };
+        const toText = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.trim();
+        message += "<br><br>" + failed.slice(0, 5)
+            .map(f => `${escapeText(f.original)}: ${escapeText(toText(f.reason))}`)
+            .join("<br>");
+        if (failed.length > 5) message += `<br>… (+${failed.length - 5})`;
+    }
+    await messageBox(failed.length > 0 ? "warning" : "info", message);
+
+    function getEditor(preview) {
+        return document.getElementById(preview.id.replace("preview-", "editor-"));
+    }
+
+    function getApproveButton(editor) {
+        return editor?.querySelector(".status-actions button.approve[data-nonce]") || null;
+    }
+
+    /* ---------------- processRow: saves one row, throws if that fails ---------------- */
     async function processRow(preview) {
-        // local debug
-        const debugRow = false;
+        const editor = getEditor(preview);
+        if (!editor) throw new Error("Editor row not found");
 
-        if (!preview) return false;
-        const checkset = preview.querySelector('input[type="checkbox"]');
-        if (!checkset || !checkset.checked) return false; // nothing to do
+        // Row id is <original_id> or <original_id>-<translation_id>
+        const [originalId, translationId] = preview.id.replace("preview-", "").split("-");
 
-        line_read++;
-
-        const previewId = preview.id || "";
-        let myNewRow = "";
-        if (!previewId) return false;
-        const parts = previewId.split("-");
-        if (parts.length >= 3) {
-            myNewRow = `${parts[1]}-${parts[2]}`;
-        } else {
-            myNewRow = parts[1] || parts[0];
+        const status = editor.querySelector("span.panel-header__bubble")?.textContent.trim() || "";
+        if (!/^(waiting|transFill)$/i.test(status)) {
+            throw new Error(`Status is "${status}"`);
         }
 
-        // Skip "old" rows
-        if (myNewRow.includes("old")) {
-            // hide? original code tried to set display hidden; keep minimal
-            preview.style.display = "none";
-            return false;
+        const saveButton = editor.querySelector(".translation-actions__save[data-nonce]");
+        if (!saveButton) throw new Error("Save button not found");
+
+        const texts = Array.from(editor.querySelectorAll(`textarea[name="translation[${originalId}][]"]`))
+            .map(textarea => textarea.value);
+        if (texts.length === 0 || texts.some(text => text.trim() === "")) {
+            throw new Error("Translation is empty");
         }
 
-        // Find editor
-        const Edopen = document.querySelector(`#editor-${myNewRow}`);
-        if (!Edopen || Edopen === "Time-out reached") {
-            if (debugRow) console.debug("Editor not found for", myNewRow);
-            return false;
-        }
+        const params = new URLSearchParams({
+            original_id: originalId,
+            _gp_route_nonce: saveButton.dataset.nonce,
+            translation_source: "frontend"
+        });
+        // With the translation_id an unchanged waiting string is approved instead of added again
+        if (translationId) params.append("translation_id", translationId);
+        texts.forEach(text => params.append(`translation[${originalId}][]`, text));
 
-        const currentBubble = Edopen.querySelector('span.panel-header__bubble');
-        const originalText = Edopen.querySelector("span.original-raw")?.innerText || "";
-
-        // Only act when in waiting or transFill states (preserve original behavior)
-        if (!currentBubble || !/(waiting|transFill)/i.test(currentBubble.innerText)) {
-            // Not in a saveable state
-            toastbox("info", "Problem with:" + originalText, "700", "Check record:");
-            return false;
-        }
-
-        // Get references to suggest/save/approve UI
-        const glotpress_suggest = Edopen.querySelector(".translation-actions__save");
-        const glotpress_approve = Edopen.getElementsByClassName("button  is-primary approve");
-
-        if (!glotpress_suggest) {
-            if (debugRow) console.debug("No suggest button in editor", myNewRow);
-            return false;
-        }
-
-        // Ensure suggest is enabled for clicking
-        glotpress_suggest.classList.remove("disabled");
-
-        // Manage clipboard flag (preserve original behaviour)
-        if (toBoolean(autoCopyClipBoard)) My1copyClip = true;
-        autoCopyClipBoard = false;
-
-        const t_start = perfNow();
-
+        const answer = await postToGlotPress(options.url, params);
+        let html = null;
         try {
-            // Step 1: Click edit (same as original)
-            const editButton = preview.querySelector("td.actions a.action.edit");
-            if (!editButton) {
-                throw new Error("Edit button not found");
+            html = JSON.parse(answer)[originalId];
+        } catch (e) {
+            // No JSON: GlotPress refused with a plain message.
+            // An untouched string that is already waiting only needs the approval.
+            const approveButton = getApproveButton(editor);
+            if (!/identical .*waiting/i.test(answer) || !/^waiting$/i.test(status) || !translationId || !approveButton) {
+                throw new Error(answer.trim() || "Empty answer from the server");
             }
-            editButton.click();
-
-            // Step 2: Wait for the editor area to appear (preserve original but improved)
-            // Wait for suggestions-wrapper (editor container) first (short timeout),
-            // then wait until the save button is present and not disabled (A2 readiness).
-            const editorWrapper = await waitForSelector(`#editor-${myNewRow} .suggestions-wrapper`, 8000);
-            if (editorWrapper === "Time-out reached") {
-                throw new Error("Editor did not open");
-            }
-
-            // A2 readiness: wait for .translation-actions__save:not(.disabled) but only up to a reasonable timeout.
-            const saveReady = await waitForSelector(`#editor-${myNewRow} .translation-actions__save:not(.disabled)`, 8000);
-            if (saveReady === "Time-out reached") {
-                // Fallback: the save button may exist but still disabled. Try to get the button itself (short wait).
-                const fallbackSaveBtn = await waitForSelector(`#editor-${myNewRow} .translation-actions__save`, 2000);
-                if (fallbackSaveBtn === "Time-out reached") {
-                    throw new Error("Save button not available/ready");
-                }
-            }
-
-            // Step 3: Click suggest/save
-            // glotpress_suggest might be a stale reference if DOM re-rendered; requery just before clicking
-            const suggestButton = document.querySelector(`#editor-${myNewRow} .translation-actions__save`);
-            if (!suggestButton) throw new Error("Suggest button disappeared");
-            suggestButton.click();
-
-            // Step 4: Wait for first dismiss message (start save message)
-            const t_dismiss1_start = perfNow();
-            const recordDismiss = await waitForSelector(`.gp-js-message-dismiss`, 15000); // original timeout
-            const t_dismiss1_end = perfNow();
-            if (debugRow) console.debug(`Dismiss1 time: ${(t_dismiss1_end - t_dismiss1_start).toFixed(1)}ms`);
-
-            const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-            if (recordDismiss !== "Time-out reached" && typeof recordDismiss.click === "function") {
-                await sleep(500);          // give LT time to finish init before teardown
-                recordDismiss.click();
-            }
-            // Step 5: Try to detect an immediate second dismiss (existing record error)
-            const t_dismiss2_start = perfNow();
-            const recordError = await waitForSelector(`.gp-js-message-dismiss`, 500); // short attempt
-            const t_dismiss2_end = perfNow();
-            if (debugRow) console.debug(`Dismiss2 time: ${(t_dismiss2_end - t_dismiss2_start).toFixed(1)}ms`);
-
-            if (recordError !== "Time-out reached" && typeof recordError.click === "function") {
-                // existing record: click dismiss + approve, then abort save flow for this row
-                recordError.click();
-                if (glotpress_approve && glotpress_approve[0]) {
-                    try { glotpress_approve[0].click(); } catch (e) { /* ignore click errors */ }
-                }
-                if (debugRow) console.debug("Existing record detected; aborted current row.");
-                // Throwing to get into catch below is consistent with original behaviour
-                throw new Error("We have an existing record");
-            }
-
-            // Step 6: Wait for success confirmation
-            const t_saved_start = perfNow();
-            const recordSaved = await waitForSelector(`.gp-js-success`, 15000);
-            const t_saved_end = perfNow();
-            if (debugRow) console.debug(`Saved detection time: ${(t_saved_end - t_saved_start).toFixed(1)}ms`);
-
-            if (recordSaved === "Time-out reached") {
-                throw new Error("Record not saved");
-            }
-
-            // If we reached here, saving succeeded
-            if (debug) {
-                console.debug(`[${new Date().toISOString()}] Saved row ${myNewRow} in ${(perfNow() - t_start).toFixed(1)} ms`);
-            }
-            return true;
-
-        } catch (err) {
-            // On any error we gracefully skip this row and continue
-            if (debug || debugRow) {
-                console.debug("Saving failed for row", myNewRow, ":", err.message || err);
-            }
-            return false;
-        } finally {
-            // Always restore clipboard auto-flag or cleanup if needed
-            // Note: original code set autoCopyClipBoard = false before; we already did that earlier
+            html = await postToGlotPress(options.set_status_url, new URLSearchParams({
+                translation_id: translationId,
+                status: "current",
+                _gp_route_nonce: approveButton.dataset.nonce
+            }));
         }
-    } // end processRow
+
+        if (!html || !html.includes("preview-")) {
+            throw new Error("Unexpected answer from the server");
+        }
+        replaceGlotPressRow(preview, editor, html.trim());
+    }
 }
+/* -------------------------------------------------------------------------- */
 /* -------------------------------------------------------------------------- */
 
 function second(milliseconds) {

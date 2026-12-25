@@ -204,3 +204,4 @@ Version 4.1.12 Improved the function checkGlossary, it was not checking the whol
 Version 4.1.13 Fixed a problem where the first letter of BTW was converted to lowercase, now it will not convert the first letter of BTW to lowercase
 Version 4.1.13 Moved review code to wptf_review.js, this way it can be used in other scripts as well
 Version 4.1.13 Improved validatepage, it was to slow
+Version 4.1.14 Improved bulksave handling, it now does not open the editor anymore, this way it will be faster
