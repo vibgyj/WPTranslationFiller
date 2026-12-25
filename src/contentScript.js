@@ -3004,78 +3004,47 @@ function addCheckButton(rowId, checkElem, lineNo) {
 }
 
 // ─── savetranslateEntryClicked ────────────────────────────────
+// Save, approve or reject one row with the button in the table, without opening the editor.
+// Needs the direct save functions in wptf-commonTranslate.js
 async function savetranslateEntryClicked(event) {
-    var debug = false, autoCopySwitchedOff = false;
-    const perfNow = () => performance.now();
-    event.preventDefault(event);
-    myrow = event.target.parentElement.parentElement;
-    rowId = myrow.attributes.row.value;
-    //console.debug("savetranslateEntryClicked: clicked for rowId " + rowId);
-    let h       = document.querySelector(`#editor-${rowId} div.editor-panel__left div.panel-header`);
-    var current = h.querySelector("span.panel-header__bubble");
+    event.preventDefault();
+    const button = event.currentTarget;
+    const preview = button.closest("tr.preview");
+    const editor = preview && getEditorOfPreview(preview);
+    if (!editor || button.disabled) return;
 
-    if (current.innerText != "Empty" && current.innerText != "untranslated") {
-        if (current.innerText == "transFill") {
-            if (toBoolean(autoCopyClipBoard)) { autoCopySwitchedOff = true; autoCopyClipBoard = false; }
-            let preview = getPreview(rowId);
-            if (preview != null) {
-                requestAnimationFrame(async () => {
-                    preview.querySelector("td.actions .edit").click();
-                    const editor = preview.nextElementSibling;
-                    if (editor != null) await editor.querySelector(".translation-actions__save").click();
-                    let recordDismiss = await waitForMyElement(`.gp-js-message-dismiss`, 1000, "savetranslate");
-                    if (recordDismiss !== "Time-out reached") recordDismiss.click();
-                });
+    // Determine status of record
+    const status = editor.querySelector("span.panel-header__bubble")?.innerText.trim();
+    const mustSave = status === "transFill" || status === "waiting";
+    const mustReject = status === "fuzzy" || status === "changes requested";
+    if (!mustSave && !mustReject) return;
+
+    button.disabled = true;
+    try {
+        const options = getGlotPressOptions();
+        if (!options?.url || !options?.set_status_url) {
+            throw new Error("GlotPress settings not found on this page");
+        }
+        if (mustSave) {
+            // transFill is saved, waiting is approved (PTE)
+            await saveGlotPressRow(preview, options);
+        }
+        else {
+            const changed = Array.from(editor.querySelectorAll("textarea.foreign-text"))
+                .some(textarea => textarea.value !== textarea.defaultValue);
+            if (changed) {
+                throw new Error("The translation has unsaved changes, save it from the editor first");
             }
-            if (autoCopySwitchedOff) { autoCopyClipBoard = true; autoCopySwitchedOff = false; }
+            const newPreview = await setGlotPressRowStatus(preview, "rejected", "button.reject", options);
+            // gd_wait_table_alter colors every new row green, so set the reject color after that
+            setTimeout(() => { newPreview.style.backgroundColor = "#eb9090"; }, 300);
         }
-
-        if (current.innerText == "waiting") {
-            let glotpress_open    = document.querySelector(`#preview-${rowId} td.actions .edit`);
-            var glotpress_approve = document.querySelector(`#editor-${rowId} .editor-panel__right .status-actions .approve`);
-            let glotpress_close   = document.querySelector(`#editor-${rowId} div.editor-panel__left .panel-header-actions__cancel`);
-            select = document.querySelector(`#editor-${rowId} div.editor-panel__right div.panel-content`);
-            select.querySelector("dt").nextElementSibling.innerText = "waiting";
-            glotpress_open.click();
-            if (glotpress_approve != null) {
-                glotpress_approve.click();
-            } else {
-                let preview2      = getPreview(rowId);
-                let editor        = preview2.nextElementSibling;
-                let glotpress_sug = editor.querySelector(".translation-actions__save");
-                glotpress_sug.click();
-            }
-            select.querySelector("dt").nextElementSibling.innerText = "current";
-            current.innerText = "current";
-            glotpress_close.click();
-            let prevrow = document.querySelector(`#preview-${rowId}.preview.status-waiting`);
-            prevrow.classList.replace('status-waiting', 'status-current');
-            //console.debug("prevrow for waiting:", prevrow);
-
-            if (prevrow) prevrow.style.backgroundColor = "#b5e1b9";
-        } else if (current.innerText == "fuzzy" || current.innerText == "changes requested") {
-            let glotpress_open   = document.querySelector(`#preview-${rowId} td.actions .edit`);
-            let glotpress_reject = document.querySelector(`#editor-${rowId} .editor-panel__right .status-actions .reject`);
-            let glotpress_close  = document.querySelector(`#editor-${rowId} div.editor-panel__left .panel-header-actions__cancel`);
-            glotpress_open.click(); glotpress_reject.click(); glotpress_close.click();
-            let prevrow = document.querySelector(`#preview-${rowId}.preview.status-fuzzy`);
-            if (prevrow) prevrow.className = "preview status-rejected priority-normal no-warnings has-translations";
-        }
-
-        let SavelocalButton = document.querySelector("#preview-" + rowId + " .tf-save-button");
-        if (SavelocalButton != null) {
-            SavelocalButton.className += " ready";
-            SavelocalButton.disabled   = true;
-        }
-        const preview = document.querySelector(`#preview-${rowId}`);
-        if (is_pte) {
-            preview.querySelector(".checkbox input").checked = false;
-        } else {
-            preview.querySelector(".myCheckBox input").checked = false;
-        }
+    } catch (err) {
+        button.disabled = false;
+        console.debug("Saving failed for", preview.id, err);
+        await messageBox("warning", describeGlotPressError(err));
     }
 }
-
 // ─── Misc glossary / counting utilities ──────────────────────
 function countExactWordOccurrences(text, word) {
     const plainText = text.replace(/<[^>]*>/g, ' ');

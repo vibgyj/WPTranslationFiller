@@ -6837,8 +6837,105 @@ function replaceGlotPressRow(preview, editor, html) {
     }
     // The existing observer (gd_wait_table_alter) colors the new row and adds the "Bulk" cell for non PTE
     editor.insertAdjacentHTML("afterend", html);
+    const newPreview = editor.nextElementSibling;
     preview.remove();
     editor.remove();
+    return newPreview;
+}
+
+function getEditorOfPreview(preview) {
+    return document.getElementById(preview.id.replace("preview-", "editor-"));
+}
+
+function getRowApproveButton(editor) {
+    return editor?.querySelector(".status-actions button.approve[data-nonce]") || null;
+}
+
+// GlotPress errors can contain HTML, a message box needs plain, escaped text
+function describeGlotPressError(err) {
+    const text = new DOMParser().parseFromString(err?.message || String(err), "text/html").body.textContent.trim();
+    return escapeForMessage(text);
+}
+
+function escapeForMessage(text) {
+    const div = document.createElement("div");
+    div.textContent = text.length > 100 ? text.slice(0, 100) + "…" : text;
+    return div.innerHTML;
+}
+
+// Save one row (transFill) or approve it (waiting) without opening the editor.
+// Returns the new preview row, throws if GlotPress refuses.
+async function saveGlotPressRow(preview, options) {
+    const editor = getEditorOfPreview(preview);
+    if (!editor) throw new Error("Editor row not found");
+
+    // Row id is <original_id> or <original_id>-<translation_id>
+    const [originalId, translationId] = preview.id.replace("preview-", "").split("-");
+
+    const status = editor.querySelector("span.panel-header__bubble")?.textContent.trim() || "";
+    if (!/^(waiting|transFill)$/i.test(status)) {
+        throw new Error(`Status is "${status}"`);
+    }
+
+    const saveButton = editor.querySelector(".translation-actions__save[data-nonce]");
+    if (!saveButton) throw new Error("Save button not found");
+
+    const texts = Array.from(editor.querySelectorAll(`textarea[name="translation[${originalId}][]"]`))
+        .map(textarea => textarea.value);
+    if (texts.length === 0 || texts.some(text => text.trim() === "")) {
+        throw new Error("Translation is empty");
+    }
+
+    const params = new URLSearchParams({
+        original_id: originalId,
+        _gp_route_nonce: saveButton.dataset.nonce,
+        translation_source: "frontend"
+    });
+    // With the translation_id an unchanged waiting string is approved instead of added again
+    if (translationId) params.append("translation_id", translationId);
+    texts.forEach(text => params.append(`translation[${originalId}][]`, text));
+
+    const answer = await postToGlotPress(options.url, params);
+    let html = null;
+    try {
+        html = JSON.parse(answer)[originalId];
+    } catch (e) {
+        // No JSON: GlotPress refused with a plain message.
+        // An untouched string that is already waiting only needs the approval.
+        const approveButton = getRowApproveButton(editor);
+        if (!/identical .*waiting/i.test(answer) || !/^waiting$/i.test(status) || !translationId || !approveButton) {
+            throw new Error(answer.trim() || "Empty answer from the server");
+        }
+        html = await postToGlotPress(options.set_status_url, new URLSearchParams({
+            translation_id: translationId,
+            status: "current",
+            _gp_route_nonce: approveButton.dataset.nonce
+        }));
+    }
+
+    if (!html || !html.includes("preview-")) {
+        throw new Error("Unexpected answer from the server");
+    }
+    return replaceGlotPressRow(preview, editor, html.trim());
+}
+
+// Change the status of an existing translation, e.g. "rejected", without opening the editor
+async function setGlotPressRowStatus(preview, status, buttonSelector, options) {
+    const editor = getEditorOfPreview(preview);
+    if (!editor) throw new Error("Editor row not found");
+    const translationId = preview.id.replace("preview-", "").split("-")[1];
+    const button = editor.querySelector(`.status-actions ${buttonSelector}[data-nonce]`);
+    if (!translationId || !button) throw new Error("You cannot change the status of this translation");
+
+    const html = await postToGlotPress(options.set_status_url, new URLSearchParams({
+        translation_id: translationId,
+        status: status,
+        _gp_route_nonce: button.dataset.nonce
+    }));
+    if (!html.includes("preview-")) {
+        throw new Error(html.trim() || "Unexpected answer from the server");
+    }
+    return replaceGlotPressRow(preview, editor, html.trim());
 }
 
 /* saveLocal_2: main loop. includeWaiting: also approve ticked rows WPTF did not fill itself */
@@ -6866,7 +6963,7 @@ async function saveLocal_2(bulk_timer = 0, includeWaiting = false) {
     const checkedRows = Array.from(document.querySelectorAll('#translations tr.preview'))
         .filter(row => row.querySelector('.checkbox input:checked, .myCheckBox input:checked'))
         .filter(row => row.classList.contains("wptf-translated") ||
-            (includeWaiting && row.classList.contains("status-waiting") && getApproveButton(getEditor(row))));
+            (includeWaiting && row.classList.contains("status-waiting") && getRowApproveButton(getEditorOfPreview(row))));
 
     let counter = 0;      // saved count
     const failed = [];    // { preview, original, reason }
@@ -6878,12 +6975,12 @@ async function saveLocal_2(bulk_timer = 0, includeWaiting = false) {
                 await new Promise(res => setTimeout(res, bulk_timer));
             }
             try {
-                await processRow(preview);
+                await saveGlotPressRow(preview, options);
                 counter++;
             } catch (err) {
                 // Always continue to next row
-                const original = getEditor(preview)?.querySelector("span.original-raw")?.textContent || preview.id;
-                failed.push({ preview, original, reason: err.message || String(err) });
+                const original = getEditorOfPreview(preview)?.querySelector("span.original-raw")?.textContent || preview.id;
+                failed.push({ preview, original, reason: describeGlotPressError(err) });
                 console.debug("Bulk save failed for", preview.id, err);
             }
         }
@@ -6901,81 +6998,12 @@ async function saveLocal_2(bulk_timer = 0, includeWaiting = false) {
 
     let message = `${__("We have read:")} ${checkedRows.length} ${__(" records and saved:")} ${counter}`;
     if (failed.length > 0) {
-        const escapeText = (text) => {
-            const div = document.createElement("div");
-            div.textContent = text.length > 100 ? text.slice(0, 100) + "…" : text;
-            return div.innerHTML;
-        };
-        const toText = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.trim();
         message += "<br><br>" + failed.slice(0, 5)
-            .map(f => `${escapeText(f.original)}: ${escapeText(toText(f.reason))}`)
+            .map(f => `${escapeForMessage(f.original)}: ${f.reason}`)
             .join("<br>");
         if (failed.length > 5) message += `<br>… (+${failed.length - 5})`;
     }
     await messageBox(failed.length > 0 ? "warning" : "info", message);
-
-    function getEditor(preview) {
-        return document.getElementById(preview.id.replace("preview-", "editor-"));
-    }
-
-    function getApproveButton(editor) {
-        return editor?.querySelector(".status-actions button.approve[data-nonce]") || null;
-    }
-
-    /* ---------------- processRow: saves one row, throws if that fails ---------------- */
-    async function processRow(preview) {
-        const editor = getEditor(preview);
-        if (!editor) throw new Error("Editor row not found");
-
-        // Row id is <original_id> or <original_id>-<translation_id>
-        const [originalId, translationId] = preview.id.replace("preview-", "").split("-");
-
-        const status = editor.querySelector("span.panel-header__bubble")?.textContent.trim() || "";
-        if (!/^(waiting|transFill)$/i.test(status)) {
-            throw new Error(`Status is "${status}"`);
-        }
-
-        const saveButton = editor.querySelector(".translation-actions__save[data-nonce]");
-        if (!saveButton) throw new Error("Save button not found");
-
-        const texts = Array.from(editor.querySelectorAll(`textarea[name="translation[${originalId}][]"]`))
-            .map(textarea => textarea.value);
-        if (texts.length === 0 || texts.some(text => text.trim() === "")) {
-            throw new Error("Translation is empty");
-        }
-
-        const params = new URLSearchParams({
-            original_id: originalId,
-            _gp_route_nonce: saveButton.dataset.nonce,
-            translation_source: "frontend"
-        });
-        // With the translation_id an unchanged waiting string is approved instead of added again
-        if (translationId) params.append("translation_id", translationId);
-        texts.forEach(text => params.append(`translation[${originalId}][]`, text));
-
-        const answer = await postToGlotPress(options.url, params);
-        let html = null;
-        try {
-            html = JSON.parse(answer)[originalId];
-        } catch (e) {
-            // No JSON: GlotPress refused with a plain message.
-            // An untouched string that is already waiting only needs the approval.
-            const approveButton = getApproveButton(editor);
-            if (!/identical .*waiting/i.test(answer) || !/^waiting$/i.test(status) || !translationId || !approveButton) {
-                throw new Error(answer.trim() || "Empty answer from the server");
-            }
-            html = await postToGlotPress(options.set_status_url, new URLSearchParams({
-                translation_id: translationId,
-                status: "current",
-                _gp_route_nonce: approveButton.dataset.nonce
-            }));
-        }
-
-        if (!html || !html.includes("preview-")) {
-            throw new Error("Unexpected answer from the server");
-        }
-        replaceGlotPressRow(preview, editor, html.trim());
-    }
 }
 /* -------------------------------------------------------------------------- */
 /* -------------------------------------------------------------------------- */
