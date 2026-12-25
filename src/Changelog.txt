@@ -201,3 +201,6 @@ Version 4.1.11 Fixed false positives
 Version 4.1.11 Fixed review of translations, it was no longer working as intended
 Version 4.1.12 Fixed formal conversion in checkpage, it was not converting properly, now it will convert properly
 Version 4.1.12 Improved the function checkGlossary, it was not checking the whole word, now it will check the whole word
+Version 4.1.13 Fixed a problem where the first letter of BTW was converted to lowercase, now it will not convert the first letter of BTW to lowercase
+Version 4.1.13 Moved review code to wptf_review.js, this way it can be used in other scripts as well
+Version 4.1.13 Improved validatepage, it was to slow

@@ -1525,9 +1525,9 @@ async function checkPageClicked(event) {
             const postTranslationReplace = getReplaceForLocale(data.postTranslationReplace, currentLocale);
             //console.debug("reviewpar:",data.Auto_review_OpenAI)
             await checkPage(postTranslationReplace, formal, data.destlang, data.apikeyOpenAI, "", data.spellCheckIgnore, showHistory, data.apikeyOpenAI, data.OpenAIPrompt, data.reviewPrompt);
+            if (data.Auto_spellcheck == true) await startSpellCheck(data.LtKey, data.LtUser, data.LtLang, data.LtFree, data.spellCheckIgnore);
             if (data.Auto_review_OpenAI == true) await reviewPage(data.apikeyOpenAI, data.destlang, data.OpenAIPrompt, data.reviewPrompt, data.OpenAiGloss, data.OpenAISelect, data.apikeyOpenRouter,data.transsel,data.OpenRouterSelect);
-            if (data.Auto_spellcheck   == true) await startSpellCheck(data.LtKey, data.LtUser, data.LtLang, data.LtFree, data.spellCheckIgnore);
-        } catch (error) { console.error("An error occurred:", error); }
+        } catch (error) { console.debug("An error occurred:", error); }
     });
 }
 

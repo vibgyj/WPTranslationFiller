@@ -631,7 +631,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
     //console.debug("Before replacement:", translatedText)
     if (toBoolean(DebugMode)) console.debug("before replacement 706:", translatedText);
     if (convertToLower == true) {
-        //console.debug("conversion lowercase is on:",translatedText)
+        //console.debug("conversion lowercase is on:", translatedText)
         translatedText = convert_lower(translatedText, spellCheckIgnore);
         // if the uppercase verbs are set to lower we need to reprocess the sentences otherwise you need to add uppercase variants as well!!
 
@@ -643,8 +643,37 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 .filter(w => w.length > 0)
         );
 
+        // Hulpfunctie: true als het woord letters bevat en die allemaal hoofdletters zijn (bijv. "BTW", "KVK")
+        const isAllCaps = (s) =>
+            typeof s === 'string' &&
+            s.length > 1 &&
+            /\p{Lu}/u.test(s) &&
+            s === s.toUpperCase();
+
+        // Hulpfunctie: true als het eerste woord een afkorting is (bijv. "BTW", "BTW-nummer", "BTW nummer")
+        const startsWithAcronym = (s) => {
+            if (typeof s !== 'string') return false;
+            const firstWord = s.match(/^[\p{L}\p{N}]+/u);
+            return firstWord !== null && isAllCaps(firstWord[0]);
+        };
+
         // Shared replace callback: same casing rules for both sub-paths
         const makeReplacer = (replacement) => (match, offset, fullString) => {
+            if (typeof replacement !== 'string' || replacement.length === 0) {
+                return replacement;
+            }
+
+            // 1. Vervanging begint met een afkorting (bijv. "BTW" of "BTW "):
+            //    altijd toepassen, hoofdletters ongewijzigd laten
+            if (startsWithAcronym(replacement)) {
+                return replacement;
+            }
+
+            // 2. Woord in de tekst helemaal in hoofdletters (bijv. "VIES"): niet vervangen
+            if (isAllCaps(match)) {
+                return match;
+            }
+
             // Determine sentence position
             const before = fullString.slice(0, offset);
             const isSentenceStart =
@@ -652,18 +681,16 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 /[.?!]\s*$/.test(before) ||
                 /[.?!]\s*\(\s*$/.test(before);
 
-            // At sentence start, a word that already begins with a capital
-            // is legitimately capitalized -> leave it untouched
+            // 3. At sentence start, a word that already begins with a capital
+            //    is legitimately capitalized -> leave it untouched
             const startsWithCapital =
                 match.charAt(0) !== match.charAt(0).toLowerCase();
             if (isSentenceStart && startsWithCapital) {
                 return match;
             }
 
-            // Normalize replacement to lowercase-first, regardless of how it's stored in the list
-            const rep = typeof replacement === 'string' && replacement.length > 0
-                ? replacement.charAt(0).toLowerCase() + replacement.slice(1)
-                : replacement;
+            // 4. Normalize replacement to lowercase-first, regardless of how it's stored in the list
+            const rep = replacement.charAt(0).toLowerCase() + replacement.slice(1);
 
             return isSentenceStart
                 ? rep.charAt(0).toUpperCase() + rep.slice(1)
@@ -720,7 +747,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         }
     }
     else {
-
+        //console.debug("conversion lowercase is off:", translatedText)
         // we need to check if the word from the sentence is present in the ignorelist with capital, and the word does not have a capital
 
         // Build the ignore lookup once, from the newline-separated spellCheckIgnore text
@@ -731,6 +758,20 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 .filter(w => w.length > 0)  // skip empty lines
         );
         if ((mycontext || '').trim().toLowerCase() !== 'short day name' && (mycontext || '').trim().toLowerCase() !== 'month name') {
+
+            // Hulpfunctie: true als het woord letters bevat en die allemaal hoofdletters zijn (bijv. "BTW", "KVK")
+            const isAllCaps = (s) =>
+                typeof s === 'string' &&
+                s.length > 1 &&
+                /\p{Lu}/u.test(s) &&
+                s === s.toUpperCase();
+
+            // Hulpfunctie: true als het eerste woord een afkorting is (bijv. "BTW", "BTW-nummer", "BTW nummer")
+            const startsWithAcronym = (s) => {
+                if (typeof s !== 'string') return false;
+                const firstWord = s.match(/^[\p{L}\p{N}]+/u);
+                return firstWord !== null && isAllCaps(firstWord[0]);
+            };
 
             for (let i = 0; i < replaceVerb.length; i++) {
                 const searchWord = replaceVerb[i][0];
@@ -747,10 +788,23 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                     const beforeReplace = translatedText;
 
                     translatedText = translatedText.replace(wordRegex, (match, offset, fullString) => {
+                        if (typeof replacement !== 'string' || replacement.length === 0) {
+                            return replacement;
+                        }
+
+                        // 1. Vervanging begint met een afkorting (bijv. "BTW" of "BTW "):
+                        //    altijd toepassen, hoofdletters ongewijzigd laten
+                        if (startsWithAcronym(replacement)) {
+                            return replacement;
+                        }
+
+                        // 2. Woord in de tekst helemaal in hoofdletters (bijv. "VIES"): niet vervangen
+                        if (isAllCaps(match)) {
+                            return match;
+                        }
+
                         // Normalize replacement to lowercase-first, regardless of how it's stored in the list
-                        const rep = typeof replacement === 'string' && replacement.length > 0
-                            ? replacement.charAt(0).toLowerCase() + replacement.slice(1)
-                            : replacement;
+                        const rep = replacement.charAt(0).toLowerCase() + replacement.slice(1);
 
                         // Determine sentence position
                         const before = fullString.slice(0, offset);
@@ -770,6 +824,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                     }
                 }
             }
+            //console.debug("After replacement 789:", translatedText);
         }
         else {
             if (locale == 'nl' || locale == 'nl-be'){

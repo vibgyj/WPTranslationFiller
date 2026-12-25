@@ -12,20 +12,20 @@ function setPriorityValue(cell, value) {
     span.textContent = value;
 }
 // here we define all regexes
-    //new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%| # /gi);
-    // const placeHolderRegex = new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi);
-    //const placeHolderRegex = /%(\d+\$?)?[a-z]|&#\d{1,4};|&#x[\da-fA-F]{1,4};|&\w{2,6};|%\w+%/gi; <- this one does work 
-    const placeHolderRegex = /%%|%(\d+\$)?[-+0#]*\d*(\.\d+)?[a-z]|&#\d{1,4};|&#x[\da-f]{1,4};|&\w{2,6};|%\w+%/gi;
-    const placeholderRegex = /<x\s+id\s*=\s*"(special_var\d+)"\s*(?:\/>|><\/x>)/gi;
-    // 07-10 const linkRegex = /((https?|ftp|file):\/\/[^\s]+|\bwww\.[^\s]+)/gi;
-    const linkRegex = /\b(?:(?:https?|ftp|file):\/\/|www\.)[^\s"'<>]+[^\s"'<>.,;:!?)\]]/gi;
-    const codeRegex = /<code[^>]*>[\s\S]*?<\/code>/gi;
-    // the below regex did not work for links
-    //const linkRegex = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|]<a[^>]*>|<span[^>]*>)/ig;
-    // the below regex is to prevent DeepL to crash or make no sence of the translation
-    const markupRegex = /<span[^>]*>|<a[^>]*>|&#[0-9]+;|&[a-zA-Z0-9]+;|&|<ul[^>]*>|<li[^>]*>/g;
-    const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2018\u2019\u201C\u201D\u2026]/g;
-    const GoogleRegex = /%(\d{1,2})?\$?[sdl]/gi;
+//new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%| # /gi);
+// const placeHolderRegex = new RegExp(/%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi);
+//const placeHolderRegex = /%(\d+\$?)?[a-z]|&#\d{1,4};|&#x[\da-fA-F]{1,4};|&\w{2,6};|%\w+%/gi; <- this one does work 
+const placeHolderRegex = /%%|%(\d+\$)?[-+0#]*\d*(\.\d+)?[a-z]|&#\d{1,4};|&#x[\da-f]{1,4};|&\w{2,6};|%\w+%/gi;
+const placeholderRegex = /<x\s+id\s*=\s*"(special_var\d+)"\s*(?:\/>|><\/x>)/gi;
+// 07-10 const linkRegex = /((https?|ftp|file):\/\/[^\s]+|\bwww\.[^\s]+)/gi;
+const linkRegex = /\b(?:(?:https?|ftp|file):\/\/|www\.)[^\s"'<>]+[^\s"'<>.,;:!?)\]]/gi;
+const codeRegex = /<code[^>]*>[\s\S]*?<\/code>/gi;
+// the below regex did not work for links
+//const linkRegex = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|]<a[^>]*>|<span[^>]*>)/ig;
+// the below regex is to prevent DeepL to crash or make no sence of the translation
+const markupRegex = /<span[^>]*>|<a[^>]*>|&#[0-9]+;|&[a-zA-Z0-9]+;|&|<ul[^>]*>|<li[^>]*>/g;
+const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2018\u2019\u201C\u201D\u2026]/g;
+const GoogleRegex = /%(\d{1,2})?\$?[sdl]/gi;
 
 // old regexes for special characters, kept for reference
 
@@ -46,21 +46,21 @@ function hasInnerCapital(word) {
 }
 
 async function stripWrappingQuotes(output, source) {
-  const t = output.trim();
-  if (t.length < 2) return t;
+    const t = output.trim();
+    if (t.length < 2) return t;
 
-  const first = t[0], last = t[t.length - 1];
-  const isWrapped =
-    (first === '"' && last === '"') || (first === "'" && last === "'");
-  if (!isWrapped) return t;
+    const first = t[0], last = t[t.length - 1];
+    const isWrapped =
+        (first === '"' && last === '"') || (first === "'" && last === "'");
+    if (!isWrapped) return t;
 
-  // If the source is wrapped in the SAME quote char, the quotes are
-  // legitimate content — keep them.
-  const s = source.trim();
-  const sourceWrapped =
-    s.length >= 2 && s[0] === first && s[s.length - 1] === first;
+    // If the source is wrapped in the SAME quote char, the quotes are
+    // legitimate content — keep them.
+    const s = source.trim();
+    const sourceWrapped =
+        s.length >= 2 && s[0] === first && s[s.length - 1] === first;
 
-  if (sourceWrapped) return t;
+    if (sourceWrapped) return t;
     return t.slice(1, -1);
 }
 function buildWordRegex(searchWord) {
@@ -69,7 +69,7 @@ function buildWordRegex(searchWord) {
     // \b alleen gebruiken als de term aan die kant met een woordteken begint/eindigt.
     // Anders matcht een term als "[ya16]" nooit (geen woordgrens tussen spatie en "[").
     const startsWithWordChar = /^\w/.test(searchWord);
-    const endsWithWordChar   = /\w$/.test(searchWord);
+    const endsWithWordChar = /\w$/.test(searchWord);
 
     const leadingBoundary = startsWithWordChar ? '\\b' : '';
 
@@ -110,13 +110,13 @@ async function removeLegacyGlossaryStorage() {
     await chrome.storage.local.remove(toRemove);
 }
 function isSingleWord(str) {
-  return str.trim().split(/\s+/).length === 1;
+    return str.trim().split(/\s+/).length === 1;
 }
 // This is to make sure for Dutch we don't capitalize months and days in the translation.
 const CALENDAR_TERMS = new Set([
-  'january','february','march','april','may','june','july',
-  'august','september','october','november','december',
-  'monday','tuesday','wednesday','thursday','friday','saturday','sunday',
+    'january', 'february', 'march', 'april', 'may', 'june', 'july',
+    'august', 'september', 'october', 'november', 'december',
+    'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
 ]);
 
 /**
@@ -125,16 +125,16 @@ const CALENDAR_TERMS = new Set([
  * Matches on the SOURCE word so only the 19 known terms are touched.
  */
 function fixCalendarCase(source, translation) {
-  if (!CALENDAR_TERMS.has(source.trim().toLowerCase())) {
-    return translation; // not a calendar term — leave untouched
-  }
-  return translation.toLowerCase();
+    if (!CALENDAR_TERMS.has(source.trim().toLowerCase())) {
+        return translation; // not a calendar term — leave untouched
+    }
+    return translation.toLowerCase();
 }
 // Guillemets used as quotation marks in Russian/Ukrainian output.
 //   «  U+00AB  LEFT-POINTING DOUBLE ANGLE QUOTATION MARK
 //   »  U+00BB  RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK
 // Matched by CODE POINT, never by a pasted glyph, so encoding can't fool us.
-const OPEN_GUILLEMET  = /\u00AB ?/g; // « plus an optional following space
+const OPEN_GUILLEMET = /\u00AB ?/g; // « plus an optional following space
 const CLOSE_GUILLEMET = / ?\u00BB/g; // » plus an optional preceding space
 
 /**
@@ -162,7 +162,7 @@ function stripGuillemets(text, active, sourceText) {
     // placeholder -> the runtime value it stands for should stay quoted.
     return text.replace(/\u00AB ?(.*?) ?\u00BB/g, (match, inner) =>
         PLACEHOLDER_RE.test(inner) ? match : inner
-  );
+    );
 }
 
 /****************************************************
@@ -207,7 +207,7 @@ function buildRequestParams(mymodel, translator, messages, max_Tokens, auth, opt
         "anthropic/claude-opus-5.5": "low",
     };
 
-    
+
     // ── Meta Muse Ember ──
     if (translator === 'meta') {
         return {
@@ -374,7 +374,7 @@ function checkLocale() {
 }
 
 function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 // --- Hoofdfunctie ---
 function fixUILabelSmart(text, maxWords = 6) {
@@ -460,7 +460,7 @@ function capitalizeFirstLetter(str) {
 
 // Start de listener voor Ctrl + Shift + S
 function startToggleListener() {
-    document.addEventListener('keydown', function(event) {
+    document.addEventListener('keydown', function (event) {
         if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 's') {
             Rearrange_Sentences = !Rearrange_Sentences;
             toastbox("info", `Rearrange sentences is now: ${Rearrange_Sentences}`, "3500");
@@ -498,12 +498,12 @@ function updatePanelCheckmarks() {
     });
 }
 function addCheckmarkClickListener() {
-    document.addEventListener('click', function(event) {
-    const checkmark = event.target.closest('.panel-header .checkmark');
-    if (!checkmark) return;
-       Rearrange_Sentences = !Rearrange_Sentences;
-       updatePanelCheckmarks();
-   });
+    document.addEventListener('click', function (event) {
+        const checkmark = event.target.closest('.panel-header .checkmark');
+        if (!checkmark) return;
+        Rearrange_Sentences = !Rearrange_Sentences;
+        updatePanelCheckmarks();
+    });
 }
 
 function getRowIdFromTarget(target) {
@@ -556,18 +556,18 @@ async function checkModelAndContinue(modelName) {
         });
 
         if (!isLoaded) {
-             messageBox("error", __(`The model: "${modelName}" is not loaded.<br>Please load the model first`));
+            messageBox("error", __(`The model: "${modelName}" is not loaded.<br>Please load the model first`));
             //alert(`Het model "${modelName}" is niet geladen!`);
             return false; // 🔹 signaleren aan de aanroepende functie
         }
 
         // Model is geladen, de functie kan verder
         //console.debug(`Het model "${modelName}" is geladen. Verder gaan...`);
-       return true
+        return true
 
         return true; // 🔹 resultaat teruggeven
     } catch (err) {
-         messageBox("error", __(`The model: "${modelName}" is not loaded.<br>Or server is not running<br>Please load the model first`));
+        messageBox("error", __(`The model: "${modelName}" is not loaded.<br>Or server is not running<br>Please load the model first`));
         return false; // fout signaleren
     }
 }
@@ -580,24 +580,24 @@ function generateTranslateID() {
 }
 
 async function initPublicVars() {
-   var result = await chrome.storage.local.get('showHistory') 
-   showHistory = result.showHistory; // Assign the value to the global variable
-   result = await  chrome.storage.local.get('transsel')
-   translator = result.transsel; // Assign the value to the global variable
-   result = await chrome.storage.local.get('noPeriod')
-   no_period = result.noPeriod; // Assign the value to the global variable
-   result = await chrome.storage.local.get('DefGlossary')
-   DefGlossary = result.DefGlossary; // Assign the value to the global variable will be 'true' or 'false' as string
-   result = await chrome.storage.local.get('AI_Top_p');
-   Top_p = result.AI_Top_p;
-   result = await chrome.storage.local.get('AI_Top_k');
-   Top_k = result.AI_Top_k;
-   result = await chrome.storage.local.get('autoCopyClip')
-   autoCopyClipBoard = result.autoCopyClip; // Assign the value to the global variable
-   result = await chrome.storage.local.get('DisableAutoClose')
-   DisableAutoClose = await result.DisableAutoClose
-   result = await chrome.storage.local.get('strictValidate')
-   strictValidation = result.strictValidate; // Assign the value to the global variable
+    var result = await chrome.storage.local.get('showHistory')
+    showHistory = result.showHistory; // Assign the value to the global variable
+    result = await chrome.storage.local.get('transsel')
+    translator = result.transsel; // Assign the value to the global variable
+    result = await chrome.storage.local.get('noPeriod')
+    no_period = result.noPeriod; // Assign the value to the global variable
+    result = await chrome.storage.local.get('DefGlossary')
+    DefGlossary = result.DefGlossary; // Assign the value to the global variable will be 'true' or 'false' as string
+    result = await chrome.storage.local.get('AI_Top_p');
+    Top_p = result.AI_Top_p;
+    result = await chrome.storage.local.get('AI_Top_k');
+    Top_k = result.AI_Top_k;
+    result = await chrome.storage.local.get('autoCopyClip')
+    autoCopyClipBoard = result.autoCopyClip; // Assign the value to the global variable
+    result = await chrome.storage.local.get('DisableAutoClose')
+    DisableAutoClose = await result.DisableAutoClose
+    result = await chrome.storage.local.get('strictValidate')
+    strictValidation = result.strictValidate; // Assign the value to the global variable
     result = await chrome.storage.local.get('DebugMode')
     DebugMode = result.DebugMode; // Assign the value to the global variable
     result = await chrome.storage.local.get('noChevrons')
@@ -685,7 +685,7 @@ function restoreMultiSpaces(text, spaceMap) {
  * @returns {string} - string met glossary toegepast
  */
 function applyGlossaryMap(text, glossaryText) {
-  if (typeof text !== "string") text = "";
+    if (typeof text !== "string") text = "";
     if (!glossaryText || typeof glossaryText !== "string") return text;
 
     // Parse glossary lines
@@ -737,7 +737,7 @@ function escapeRegExp(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function escapeRegExpForPronouns(word) {
-  return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 
@@ -757,26 +757,26 @@ function removeTrailingNewline(text) {
     return text.replace(/\n+$/, "");
 }
 function convertGlossaryListToWordsFormat(glossaryString) {
-  let id = 1;
-  const lines = glossaryString.split(',').map(line => line.trim());
+    let id = 1;
+    const lines = glossaryString.split(',').map(line => line.trim());
 
-  const words = lines
-    .map(line => {
-      const match = line.match(/"(.+?)"\s*->\s*"(.+?)"/);
-      if (!match) return null;
-      const [, source, target] = match;
+    const words = lines
+        .map(line => {
+            const match = line.match(/"(.+?)"\s*->\s*"(.+?)"/);
+            if (!match) return null;
+            const [, source, target] = match;
 
-      // Handmatig JSON string maken met exacte volgorde
-      return `{
+            // Handmatig JSON string maken met exacte volgorde
+            return `{
   "word_id": "${id++}",
   "word_specification": "${source}",
   "meanings": ["${target}"]
 }`;
-    })
-    .filter(Boolean);
+        })
+        .filter(Boolean);
 
-  // Plaats alle woorden in "words" array
-  return `{ "words": [\n${words.join(',\n')}\n] }`;
+    // Plaats alle woorden in "words" array
+    return `{ "words": [\n${words.join(',\n')}\n] }`;
 }
 
 function normalizeExtraNewlines(originalText, translatedText) {
@@ -869,7 +869,7 @@ function convertArrowGlossaryToArray(glossaryString) {
 
 
 function applyOpenAiGlossary(text, Gloss) {
-   if (!text || !Gloss) return text;
+    if (!text || !Gloss) return text;
 
     // Zet HTML-entiteiten (zoals &#235;) om naar gewone tekens (ë)
     const decoder = document.createElement("textarea");
@@ -990,7 +990,7 @@ function convertGlossaryToQuoted(glossaryText) {
 
 
 function moveDutchVerbToEndWithCase(translated, glossary) {
-   // console.debug("glossary:", glossary);
+    // console.debug("glossary:", glossary);
     const words = translated.split(/\s+/).filter(Boolean);
     if (words.length < 2) return translated;
 
@@ -1050,10 +1050,10 @@ function hideTranslationSpinner() {
 }
 
 function estimateTokens(text) {
-                const extraBuffer = 200; // safety buffer for full response
-                const estimated = Math.ceil(text.length / 4) + extraBuffer; // 1 token ≈ 4 chars
-                return Math.max(estimated, 200); // minimum 500 tokens
-            }
+    const extraBuffer = 200; // safety buffer for full response
+    const estimated = Math.ceil(text.length / 4) + extraBuffer; // 1 token ≈ 4 chars
+    return Math.max(estimated, 200); // minimum 500 tokens
+}
 // Helper function to check if a word is inside <button> tags or URLs
 //# This function checks if a text contains an URL
 /**
@@ -1150,7 +1150,7 @@ function CheckUrl(translated, searchword) {
         }
 
         // Only normalize dashes/underscores in the URL part for detection, **do not modify the original text**
-        const normalized = match.replace(/[-_]/g, ' ');  
+        const normalized = match.replace(/[-_]/g, ' ');
         if (normalized.includes(lowerWord)) {
             return true;
         }
@@ -1702,18 +1702,18 @@ function replaceVerbInTranslation(english, translation, replaceVerbs, debug = tr
     return finalResult;
 }
 function preparePlaceholdersForTranslation(input, replaceVerbs) {
-  const placeholderTagMap = {};
-  let output = input;
+    const placeholderTagMap = {};
+    let output = input;
 
-  output = output.replace(/<x id="([^_]+)_(\d+)">(.+?)<\/x>/g, (match, baseWord, indexStr, innerText) => {
-    const index = Number(indexStr);
-    const isUpper = /^[A-Z]/.test(innerText);
-    const token = (isUpper ? "X_" : "x_") + index;
-    placeholderTagMap[token] = baseWord;
-    return `<x id="${baseWord}_${index}">${token}</x>`;
-  });
+    output = output.replace(/<x id="([^_]+)_(\d+)">(.+?)<\/x>/g, (match, baseWord, indexStr, innerText) => {
+        const index = Number(indexStr);
+        const isUpper = /^[A-Z]/.test(innerText);
+        const token = (isUpper ? "X_" : "x_") + index;
+        placeholderTagMap[token] = baseWord;
+        return `<x id="${baseWord}_${index}">${token}</x>`;
+    });
 
-  return { cleanedText: output, placeholderTagMap };
+    return { cleanedText: output, placeholderTagMap };
 }
 
 function replaceOneByOne(text, from, to, maxCount) {
@@ -1822,16 +1822,16 @@ function Show_RecCount() {
 }
 
 function getGlotDictStat() {
-        var scripts = document.getElementsByTagName('script');
-        //console.debug("scripts:", scripts)
-        for (var i = 0; i < scripts.length; i++) {
-            var src = scripts[i].getAttribute('src');
-            if (src && src.includes('glotdict.js')) {
-                //console.debug("we found glotdict")
-                return true;
-            }
+    var scripts = document.getElementsByTagName('script');
+    //console.debug("scripts:", scripts)
+    for (var i = 0; i < scripts.length; i++) {
+        var src = scripts[i].getAttribute('src');
+        if (src && src.includes('glotdict.js')) {
+            //console.debug("we found glotdict")
+            return true;
         }
-        return false;
+    }
+    return false;
 }
 
 function check_untranslated() {
@@ -1845,7 +1845,7 @@ function check_untranslated() {
         return false;
     }
 }
- 
+
 function findFirstBlankAfter(text, startPosition) {
     // this function finds the first word after the semi colon
     for (let i = startPosition; i < text.length; i++) {
@@ -1979,7 +1979,7 @@ async function copyToClipBoard(detailRow) {
             "info",
             "Copy original to clipboard<br>" + content,
             "2500"
-            
+
         );
     } catch (err) {
         console.error("Clipboard write failed:", err);
@@ -2061,7 +2061,7 @@ function setcheckBox() {
                     }
                 }
                 else {
-                    if (preview.classList.contains("untranslated")){
+                    if (preview.classList.contains("untranslated")) {
                         preview.querySelector("th input").checked = false;
                     }
                 }
@@ -2072,7 +2072,7 @@ function setcheckBox() {
     }
 }
 function setmyCheckBox(event) {
-     
+
     var is_pte = document.querySelector("#bulk-actions-toolbar-top") !== null;
     // if the translator is a PTE than we do not need to add the extra checkboxes
     if (!is_pte) {
@@ -2142,117 +2142,58 @@ function deselectCheckBox() {
 }
 
 async function validateOld(showDiff) {
-    var counter = 0;
-    var vartime = 20000;
-    var timeout = 0;
-    var row;
-    var rowfound;
-    var newrow
-    var startTime;
-    var records = {};
-    var textareaElem;
-    var myheader = document.querySelector('header');
-    records = await document.querySelectorAll("tr.preview")
+    const records = document.querySelectorAll("tr.preview");
     // we do not want to show the progress bar outside of the project table list
-    if ((records.length) > 1) {
-        let progressbar = document.querySelector(".indeterminate-progress-bar");
-        if (progressbar == null) {
-             progressbar = createProgressBar();
-             myheader.after(progressbar);
-             progressbar.style.display = 'block';
-        }
-        else {
-            progressbar.style.display = 'block';
-        }
-        
+    if (records.length <= 1) return;
+
+    oldCheckRunning++;      // balk blijft staan tot ook deze controle klaar is
+    showProgressBar();
+    try {
         // 12 - 06 - 2021 PSS added project to url so the proper project is used for finding old translations
-        let f = document.getElementsByClassName("breadcrumb");
-
-        if (f[0] != null) {
-            if (typeof f[0].firstChild != 'undefined') {
-                let url = f[0].firstChild.baseURI;
-                newurl = url.split("?")[0];
-            }
-            else {
-                let url = ""
-                newurl = ""
-            }
-        }
-        else {
-            let url = ""
-            newurl = ""
-        }
-        let single = "False";
+        const f = document.getElementsByClassName("breadcrumb");
+        newurl = f[0] != null && f[0].firstChild ? f[0].firstChild.baseURI.split("?")[0] : "";
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        const processRecordWithDelay = async (record, delay,processed) => {
-            try {
-                const startTime = Date.now(); // Record the start time
-                // Simulate processing the record
-                let myrow = record.getAttribute("row");
-                row = myrow
-                rowId = row
-                //   }
-                let originalElem = record.querySelector(".original");
-                counter++;
-                current = document.querySelector("#editor-" + row + " div.editor-panel__left div.panel-header span.panel-header__bubble");
-                textareaElem = await record.querySelector(".translation.foreign-text");
-                let showName = false;
-                if (textareaElem != null) {
-                    let prev_trans = textareaElem.innerText;
-                    // we need to set default values, otherwise errors will popup
-                    let currcount = 0;
-                    let wordCount=0;
-                    let foundCount = 0;
-                    let percent =100
-                    let toolTip="";
-                    let newText=""
-                    let result = { wordCount, foundCount, percent, toolTip, newText }
-                    checkElem = record.querySelector(".priority");
-                    if (current.innerText != 'untranslated' && current.innerText != null) {
-                        await fetchOld(checkElem, result, newurl + "?filters%5Bstatus%5D=either&filters%5Boriginal_id%5D=" + row + "&sort%5Bby%5D=translation_date_added&sort%5Bhow%5D=asc", single, originalElem, row, rowId, showName, current.innerText, prev_trans, currcount, showDiff);
-                    }
-                }
-                else {console.debug("we could not fetch the text of the record, probably de to 429 error")}
-                const endTime = Date.now(); // Record the end time
-                const timeDifference = endTime - startTime; // Calculate the time difference
-                return record; // Return the processed record (if needed)
-            } catch (error) {
-                console.error('Error processing record:', error.message);
-                console.debug("record!:", record)
-                if (progressbar) {
-                    progressbar.style.display = "none";
-                }
-                throw error;
-            }
-        };
 
-        const delayBetweenProcessing = 200; // Delay between processing each record in milliseconds
-        const processRecordsSequentially = async () => {
-            try {
-                for (let i = 0; i < records.length; i++) {
-                    await processRecordWithDelay(records[i], delayBetweenProcessing);
-                    if (i < records.length - 1) {
-                        await new Promise(resolve => setTimeout(resolve, delayBetweenProcessing))
-                    }
-                    else {
-                        if ((records.length) > 1) {
-                            let check = __("Check old is ready")
-                            toastbox("info", check, "2500", "Checked");
-                            
-                            // checking old records done
-                            progressbar = document.querySelector(".indeterminate-progress-bar");
-                            let progressbarStyle = document.querySelector(".indeterminate-progress-bar__progress");
-                            progressbarStyle.style.animation = 'none'
-                            progressbar.style.display = "none";
-                        }
-                    }
-                }
-            } catch (error) {
-                console.error('Error processing records:', error.message);
-            }
-        };
+        // eerst validatePage laten afronden, die slaat verzoeken voor current-regels over
+        while (validateBars > 0) await delay(250);
 
-        processRecordsSequentially();
+        const started = Date.now();
+        const doneBefore = fetchQueue.done;
+        const hitsBefore = fetchQueue.hits429;
+
+        // Alle regels aanmelden; fetchQueued haalt er hooguit fetchQueue.max tegelijk op.
+        // Alles staat in lokale const's, zodat regels elkaars gegevens niet overschrijven.
+        for (const record of records) {
+            try {
+                const rowId = record.getAttribute("row");
+                const textareaElem = record.querySelector(".translation.foreign-text");
+                const status = document.querySelector("#editor-" + rowId + " div.editor-panel__left div.panel-header span.panel-header__bubble");
+                if (textareaElem == null || status == null || status.innerText == 'untranslated') continue;
+
+                // we need to set default values, otherwise errors will popup
+                const result = { wordCount: 0, foundCount: 0, percent: 100, toolTip: "", newText: "" };
+                const url = newurl + "?filters%5Bstatus%5D=either&filters%5Boriginal_id%5D=" + rowId + "&sort%5Bby%5D=translation_date_added&sort%5Bhow%5D=asc";
+                fetchOld(record.querySelector(".priority"), result, url, "False", record.querySelector(".original"), rowId, rowId, false, status.innerText, textareaElem.innerText, 0, showDiff);
+            } catch (error) {
+                console.error('Error processing record:', error.message, record);   // volgende regel gaat gewoon door
+            }
+        }
+
+        // fetchOld meldt niet wanneer hij klaar is, daarom wachten tot de wachtrij leeg is
+        do {
+            await delay(250);
+        } while ((fetchQueue.active > 0 || fetchQueue.waiting.length > 0) && Date.now() - started < 180000);
+        await delay(500);   // laatste antwoorden nog verwerken
+
+        console.info("[validateOld] klaar na " + ((Date.now() - started) / 1000).toFixed(1) + " s: "
+            + (fetchQueue.done - doneBefore) + " verzoeken, " + (fetchQueue.hits429 - hitsBefore) + " keer 429, nog open: "
+            + (fetchQueue.active + fetchQueue.waiting.length));
+        toastbox("info", __("Check old is ready"), "2500", "Checked");
+    } catch (error) {
+        console.error('Error processing records:', error.message);
+    } finally {
+        oldCheckRunning--;
+        hideProgressBarIfIdle();
     }
 }
 
@@ -2324,16 +2265,16 @@ function createNewGlossArray(gloss) {
     return map;
 }
 
+
+
 // ─── Voortgang: balk en spinner ──────────────────────────────
 // De balk moet blijven: checkglossary (glossaryQaSweep) wacht tot
 // .indeterminate-progress-bar weg is voordat het begint.
 var validateRunning = 0;   // controles waarvan de regels nog bezig zijn
 var validateBars = 0;      // controles waarvan de historie nog binnenkomt
+var oldCheckRunning = 0;   // lopende historiecontroles (validateOld)
 
-function showValidateProgress() {
-    validateRunning++;
-    if (validateBars === 0) fetchQueue.done = fetchQueue.hits429 = 0;
-    validateBars++;
+function showProgressBar() {
     let bar = document.querySelector(".indeterminate-progress-bar");
     if (!bar) {
         bar = document.createElement("div");
@@ -2347,6 +2288,20 @@ function showValidateProgress() {
     inner.className = "indeterminate-progress-bar__progress";
     bar.replaceChildren(inner);
     bar.style.display = "block";
+}
+
+// Balk pas weg als validatePage en validateOld allebei klaar zijn
+function hideProgressBarIfIdle() {
+    if (validateBars > 0 || oldCheckRunning > 0) return;
+    const bar = document.querySelector(".indeterminate-progress-bar");
+    if (bar) bar.style.display = "none";
+}
+
+function showValidateProgress() {
+    validateRunning++;
+    if (validateBars === 0) fetchQueue.done = fetchQueue.hits429 = currentIndex.skipped = 0;
+    validateBars++;
+    showProgressBar();
 
     // alleen bij de eerste controle, anders komen er twee spinners over elkaar
     if (validateRunning === 1 && typeof showTranslationSpinner === "function") {
@@ -2362,9 +2317,7 @@ function hideValidateSpinner() {
 
 function hideValidateBar() {
     validateBars--;
-    if (validateBars > 0) return;
-    const bar = document.querySelector(".indeterminate-progress-bar");
-    if (bar) bar.style.display = "none";
+    hideProgressBarIfIdle();
 }
 
 // Stap 1: regels klaar (kleuren, percentages)  -> spinner weg
@@ -2389,21 +2342,20 @@ async function finishValidateProgress(tasks, started) {
         while ((currentIndex.gating > 0 || fetchQueue.active > 0 || fetchQueue.waiting.length > 0) && Date.now() - started < 180000) {
             await pause(250);
         }
-        console.info("[validatePage] historie klaar na " + sec() + ": " + fetchQueue.done + " verzoeken, " + currentIndex.skipped + " overgeslagen (geen current), "
+        console.info("[validatePage] historie klaar na " + sec() + ": " + fetchQueue.done + " verzoeken, " + currentIndex.skipped + " overgeslagen, "
             + fetchQueue.hits429 + " keer 429, nog open: " + (fetchQueue.active + fetchQueue.waiting.length));
     } finally {
         hideValidateBar();
     }
 }
 
-// VERVANGT de bestaande validatePage.
 async function validatePage(language, showHistory, locale, showDiff, DefGlossary) {
     const tasks = [];
     const started = Date.now();
     showValidateProgress();
-    // zelfde voorwaarde als in updateStyle
-    if (showHistory == true) startCurrentIndex();
-    else currentIndex.promise = null;
+    // Alleen de regels van de huidige pagina controleren, ongeacht de status.
+    // Dus geen export van het project. Historie alleen waar nodig, zie isCurrentOnPage.
+    currentIndex.promise = null;
     try {
         // even ademruimte, zodat de browser de spinner kan tekenen
         await new Promise(resolve => setTimeout(resolve, 50));
@@ -2696,8 +2648,19 @@ async function hasNoCurrent(url) {
     }
 }
 
+// true = dit origineel staat precies 1 keer op de pagina en is current.
+// Dubbele currents en andere statussen worden wel opgehaald.
+function isCurrentOnPage(url) {
+    if (validateBars === 0) return false;   // alleen tijdens de paginacontrole
+    const match = url.match(/original_id(?:%5D|\])=(\d+)/i);
+    if (!match) return false;
+    const rows = document.querySelectorAll(`#preview-${match[1]}, [id^="preview-${match[1]}-"]`);
+    if (rows.length > 1) console.info(`[historie] origineel ${match[1]} staat ${rows.length} keer op de pagina`);
+    return rows.length === 1 && rows[0].classList.contains("status-current");
+}
+
 async function fetchQueued(url, options, maxRetries = 4) {
-    if (await hasNoCurrent(url)) {
+    if (isCurrentOnPage(url) || await hasNoCurrent(url)) {
         currentIndex.skipped++;
         return new Response("");   // fetchOld vindt hierin geen tabel en stopt
     }
@@ -2728,210 +2691,6 @@ async function fetchQueued(url, options, maxRetries = 4) {
     }
 }
 
-async function oldValidatePage(language, showHistory, locale, showDiff, DefGlossary) {
-    // This function checks the quality of the current translations
-    // added timer to slow down the proces of fetching data
-    // without it we get 429 errors when fetching old records
-    var translation;
-    var prev_trans;
-    var rowcount = 0;
-    var checkbox;
-    var my_line_counter;
-    var myGlotDictStat;
-    var newurl;
-    var old_status;
-    let formal = checkFormal(false);
-    var myglossary = ""
-    if (formal == true) {
-        DefGlossary == false
-        myglossary = glossary1
-    }
-    else {
-        DefGlossary == true
-        myglossary = glossary
-    }
-
-    // 12-06-2021 PSS added project to url so the proper project is used for finding old translations
-    let f = document.getElementsByClassName("breadcrumb");
-    if (f[0] != null) {
-        if (typeof f[0].firstChild != 'undefined') {
-            let url = f[0].firstChild.baseURI;
-            newurl = url.split("?")[0];
-        }
-        else {
-            let url = ""
-            newurl = ""
-        }
-    }
-    else {
-        let url = ""
-        newurl = ""
-    }
-    var divProjects = document.querySelector("div.projects");
-    // We need to set the priority column only to visible if we are in the project 
-    // PSS divProjects can be present but trhead is empty if it is not a project
-    var tr = document.getElementById("translations");
-    // 18-10-2022 Fix for issue #253 table header wrong within tab discussions
-    var discussion = checkDiscussion();
-    if (!discussion) {
-        if (tr != null) {
-            trhead = tr.tHead.children[0]
-            // 26-06-2021 PSS set  the visibillity of the Priority column back to open
-            trprio = trhead.children[1];
-            trprio.style.display = "table-cell";
-            trprio.innerHTML = "Qual";
-            var all_col = document.getElementsByClassName("priority");
-            for (var i = 0; i < all_col.length; i++) {
-                all_col[i].style.display = "table-cell";
-            }
-        }
-    }
-    
-    myGlotDictStat = await set_glotdict_style();
-
-    // 2. Determine timeout based on result
-    let timeout = 0;
-    if (myGlotDictStat) {
-        timeout = 1000; // or 50, 200, etc.
-    }
-    else {
-        timeout = 0
-    }
-
-    // 3. Wait for that timeout
-    await sleep(timeout);
-
-    // 4. Now run your loop
-
-
-    for (let e of document.querySelectorAll("tr.editor div.editor-panel__left div.panel-content")) {
-        // setTimeout(async function() {
-        rowcount++
-        let original = e.querySelector("span.original-raw").innerText;
-        let textareaElem = e.querySelector("textarea.foreign-text");
-        let rowId = textareaElem.parentElement.parentElement.parentElement
-            .parentElement.parentElement.parentElement.parentElement.getAttribute("row");
-
-        // we need to fetch the status of the record to pass on
-        let preview = document.querySelector("#preview-" + rowId)
-        old_status = document.querySelector("#preview-" + rowId);
-        /// checkbox = old_status.querySelector('input[type="checkbox"]'
-        if (old_status != null) {
-            checkbox = old_status.getElementsByClassName("checkbox")
-            glossary_word = old_status.getElementsByClassName("glossary-word")
-        }
-        if (checkbox[0] != null) {
-
-            my_line_counter = checkbox[0].querySelector("div.line-counter");
-
-            if (glossary_word.length != 0) {
-                checkbox[0].style.background = "LightSteelBlue";
-                checkbox[0].title = "Has glossary word";
-            }
-
-            if (my_line_counter == null) {
-                // Build <div class="line-counter"><span class="text-line-counter">rowcount</span></div>
-                const counterDiv = document.createElement("div");
-                counterDiv.className = "line-counter";
-
-                const counterSpan = document.createElement("span");
-                counterSpan.className = "text-line-counter";
-                counterSpan.innerText = rowcount;          // dynamic value, set safely
-
-                counterDiv.appendChild(counterSpan);
-                checkbox[0].insertBefore(counterDiv, checkbox[0].firstChild);  // = 'afterbegin'
-            }
-        }
-        else {
-            // if not a PTE it must be put in a different checkbox
-            if (old_status != null) {
-                let mycheckbox = old_status.getElementsByClassName("myCheckBox");
-
-                if (mycheckbox[0]) {
-                    // zelfde dubbel-invoeg-guard als de PTE-tak
-                    let my_line_counter = mycheckbox[0].querySelector("div.line-counter");
-
-                    if (my_line_counter == null) {
-                        const counterDiv = document.createElement("div");
-                        counterDiv.className = "line-counter";
-
-                        const counterSpan = document.createElement("span");
-                        counterSpan.className = "text-line-counter";
-                        counterSpan.innerText = rowcount;
-
-                        counterDiv.appendChild(counterSpan);
-                        mycheckbox[0].insertBefore(counterDiv, mycheckbox[0].firstChild);
-                    }
-
-                    if (glossary_word.length != 0) {
-                        mycheckbox[0].style.background = "LightSteelBlue";
-                        mycheckbox[0].title = "Has glossary word";
-                    }
-                }
-            }
-        }
-        let element = e.querySelector(".source-details__comment");
-        let toTranslate = false;
-        let showName = false;
-        if (element != null) {
-            // Fetch the comment with name
-            let comment = e.querySelector("#editor-" + rowId + " .source-details__comment p").innerText;
-            if (comment != null) {
-                toTranslate = checkComments(comment.trim());
-            }
-            else {
-                toTranslate = true;
-            }
-        }
-        else {
-            toTranslate = true;
-        }
-        if (toTranslate == false) {
-            showName = true;
-        }
-        else {
-            showName = false;
-        }
-        if (textareaElem.innerText != "") {
-            translation = textareaElem.innerText;
-        }
-        else {
-            translation = textareaElem.textContent
-        }
-        if (showName == true) {
-            // We need to check if the translation is exactly the same as the original
-            nameDiff = isExactlyEqual(original, translation)
-            if (nameDiff == true) {
-                // we are equal
-                nameDiff = false;
-            }
-            else {
-                nameDiff = true
-            }
-        }
-        else {
-            // it is not a name, so we do not show the label
-            nameDiff = false;
-        }
-        
-        var result = validate(language, original, translation, locale, false, rowId, false, DefGlossary);
-        let record = e.previousSibling.previousSibling.previousSibling
-        // this is the start of validation, so no prev_trans is present      
-        prev_trans = translation
-        // PSS this is the one with orange
-        updateStyle(textareaElem, result, newurl, showHistory, showName, nameDiff, rowId, record, false, false, translation, [], prev_trans, old_status, showDiff);
-        mark_preview(preview, result.toolTip, textareaElem.textContent, rowId, false)
-        //}, waiting);
-        if (rowcount == 1) {
-            mytextarea = e.getElementsByClassName('foreign-text')
-
-            // 30-06-2021 PSS set fetch status from local storage
-            chrome.storage.local.set({ "noOldTrans": "False" }, function () {
-            });
-        }
-    }
-}
-
 function countWordsinTable() {
     var counter = 0;
     var wordCount = 0;
@@ -2947,9 +2706,9 @@ function countWordsinTable() {
             wordCount = wordCount + countWords(pluralpresent);
         }
         else {
-           // console.debug('record:', record)
+            // console.debug('record:', record)
             myClassList = record.classList
-           // console.debug("classlist:",myClassList)
+            // console.debug("classlist:",myClassList)
             if (myClassList.contains('status-current') || myClassList.contains('untranslated')) {
                 original = record.querySelector("span.original-text");
                 //console.debug("original:", original)
@@ -2961,7 +2720,7 @@ function countWordsinTable() {
         }
     }
     // console.debug("records counted:", counter, wordCount);
-    messageBox("info", "Records counted: " + counter+ " Words counted:" + wordCount);
+    messageBox("info", "Records counted: " + counter + " Words counted:" + wordCount);
 }
 
 async function set_glotdict_style() {
@@ -3094,15 +2853,15 @@ async function toastbox(type = "info", title = "", duration = 2000, message = ""
 }
 
 function close_toast() {
-  // Close all individual toast messages
-  const toasts = document.querySelectorAll('.toast-content');
-  toasts.forEach(t => t.remove());
+    // Close all individual toast messages
+    const toasts = document.querySelectorAll('.toast-content');
+    toasts.forEach(t => t.remove());
 
-  // Remove the container if empty
-  const container = document.querySelector('.toast-container');
-  if (container) {
-    container.remove();
-  }
+    // Remove the container if empty
+    const container = document.querySelector('.toast-container');
+    if (container) {
+        container.remove();
+    }
 }
 
 
@@ -3209,25 +2968,25 @@ function isURL(text) {
     return urlRegex.test(text.trim());
 }
 
-async function isWordInUrl(word,translation) {
+async function isWordInUrl(word, translation) {
     is_in_URL = wptf_check_for_URL(word, translation)
     if (is_in_URL == true) {
-            return true
-        }
-    else {
-            return false
-       }
-
-        if (!word || !urlLikeSegments || !Array.isArray(urlLikeSegments)) return false;
-
-        const lowerWord = word.toLowerCase();
-
-        return urlLikeSegments.some(segment => {
-            // Strip HTML tags like <code>...</code> if present
-            const cleaned = segment.replace(/<[^>]*>/g, '').toLowerCase();
-            return cleaned.includes(lowerWord);
-        });
+        return true
     }
+    else {
+        return false
+    }
+
+    if (!word || !urlLikeSegments || !Array.isArray(urlLikeSegments)) return false;
+
+    const lowerWord = word.toLowerCase();
+
+    return urlLikeSegments.some(segment => {
+        // Strip HTML tags like <code>...</code> if present
+        const cleaned = segment.replace(/<[^>]*>/g, '').toLowerCase();
+        return cleaned.includes(lowerWord);
+    });
+}
 function wptf_check_for_URL(word, translation) {
     if (!word || !translation) return false;
 
@@ -3246,7 +3005,7 @@ function wptf_check_for_URL(word, translation) {
         ...(textWithoutTags.match(fullURLRegex) || []),
         ...(textWithoutTags.match(partialPathRegex) || []),
     ];
-   
+
     return matches.some(url => url.toLowerCase().includes(lowerWord));
 }
 
@@ -3353,7 +3112,7 @@ function restoreCase(original, translated, locale, ignoreList = '', debug = fals
 
     return trimmed;
 }
-async function handlePlural1(row,translatedText) {
+async function handlePlural1(row, translatedText) {
     previewElem = document.querySelector(`#preview-${row} .ul-plural li:nth-of-type(1) .translation-text`);
     previewElem.innerText = translatedText
 }
@@ -3408,7 +3167,7 @@ function logStringDiff(expected, actual) {
 
 }
 
-    function extractPlaceholders(text) {
+function extractPlaceholders(text) {
     const pattern = /%(?:\d+\$)?[sd]/g;
     return text.match(pattern) || [];
 }
@@ -3635,7 +3394,7 @@ function pruneGlossary(openAiGloss, originalPreProcessed, original) {
                 const data = JSON.parse(raw.replace(/&quot;/g, '"'));
                 const translation = data?.[0]?.translation;
                 if (translation) domMap.set(key, translation);
-            } catch (e) {}
+            } catch (e) { }
         });
     }
 

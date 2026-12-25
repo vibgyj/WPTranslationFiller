@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WordPress Translation Filler Extended",
-  "version": "4.1.12",
+  "version": "4.1.13",
   "description": "Automatically populate translations by using a selectable API",
   "content_security_policy": {
     "extension_pages": "script-src 'self' ; object-src 'self'"
@@ -124,7 +124,7 @@
         "wptf-importfile.js",
         "wptf-database-maintenance.js",
         "wptf-populatewithTM.js",
-        "wptf_reviewOpenAI.js",
+        "wptf_review.js",
         "wptf_Fetch_themes.js",
         "wptf-translatePageGroq.js",
         "wptf-translatePageKimi.js",
