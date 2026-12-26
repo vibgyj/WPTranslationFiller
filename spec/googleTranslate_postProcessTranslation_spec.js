@@ -6,10 +6,11 @@ describe("Google translation - postProcessTranslation", function () {
     let translator;
 
     beforeEach(function () {
-        window.DebugMode            = false;
-        window.no_period            = false;
-        window.Rearrange_Sentences  = false;
-        translator                  = "google";
+        tokenStore.clear(); // otherwise tokens of another spec are used
+        window.DebugMode = false;
+        window.no_period = false;
+        window.Rearrange_Sentences = false;
+        translator = "google";
     });
 
     // ---------------------------------------------------------------------------
@@ -17,10 +18,10 @@ describe("Google translation - postProcessTranslation", function () {
     // ---------------------------------------------------------------------------
     function callPostProcess(original, translatedText, replaceVerb, originalPreProcessed, overrides) {
         const defaults = {
-            translator:       translator,
-            convertToLower:   false,
+            translator: translator,
+            convertToLower: false,
             spellCheckIgnore: "WordPress\nGoogle",
-            locale:           "nl",
+            locale: "nl",
         };
         const opts = Object.assign({}, defaults, overrides);
 
@@ -41,7 +42,7 @@ describe("Google translation - postProcessTranslation", function () {
     // ---------------------------------------------------------------------------
     describe("placeholder replacement", function () {
 
-        const MIXED_ORIGINAL     = "%1$s some &quot; random%d text %l";
+        const MIXED_ORIGINAL = "%1$s some &quot; random%d text %l";
         const MIXED_PREPROCESSED = "[0] some [1] random[2] text [3]";
 
         it("should restore placeholders when translation is unchanged (basic)", function () {
@@ -55,21 +56,21 @@ describe("Google translation - postProcessTranslation", function () {
         });
 
         it("should restore placeholders — anchor tag pattern (%1$s...%2$s)", function () {
-            const original      = "Save your API Key you have received by email or you can get it on your %1$sImagify account page%2$s.";
-            const preprocessed  = "Save your API Key you have received by email or you can get it on your [0]Imagify account page[1].";
+            const original = "Save your API Key you have received by email or you can get it on your %1$sImagify account page%2$s.";
+            const preprocessed = "Save your API Key you have received by email or you can get it on your [0]Imagify account page[1].";
             // Translator added a space before [1]
             const translatedText = "Save your API Key you have received by email or you can get it on your [0]Imagify account page [1].";
-            const expected      = original;
+            const expected = original;
 
             expect(callPostProcess(original, translatedText, [], preprocessed)).toEqual(expected);
         });
 
         it("should restore placeholders — extra spaces around placeholders in translation", function () {
-            const original       = "No files yet. Do you want to %1$sscan your selected folders%3$s for new files or launch a %2$sbulk optimization%3$s directly?";
-            const preprocessed   = "No files yet. Do you want to [0]scan your selected folders[1] for new files or launch a [2]bulk optimization[3] directly?";
+            const original = "No files yet. Do you want to %1$sscan your selected folders%3$s for new files or launch a %2$sbulk optimization%3$s directly?";
+            const preprocessed = "No files yet. Do you want to [0]scan your selected folders[1] for new files or launch a [2]bulk optimization[3] directly?";
             // Translator added spaces around [2] and [3]
             const translatedText = "No files yet. Do you want to [0]scan your selected folders[1] for new files or launch a [2] bulk optimization [3] directly?";
-            const expected       = original;
+            const expected = original;
 
             expect(callPostProcess(original, translatedText, [], preprocessed)).toEqual(expected);
         });
@@ -85,7 +86,7 @@ describe("Google translation - postProcessTranslation", function () {
 
         const VERBS = [
             ["random", "modnar"],
-            ["here",   "ereh"],
+            ["here", "ereh"],
         ];
 
         it("should replace placeholders in verbs", function () {
@@ -126,7 +127,7 @@ describe("Google translation - postProcessTranslation", function () {
         });
 
         it("should not alter case for non-Latin scripts", function () {
-            const tamil  = "சில குறிப்பில்லா எழுத்துக்கள்";
+            const tamil = "சில குறிப்பில்லா எழுத்துக்கள்";
             const result = callPostProcess("Some random text", tamil, [], tamil);
             expect(result).toEqual(tamil);
         });

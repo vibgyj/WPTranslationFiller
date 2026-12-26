@@ -22,15 +22,15 @@
  ****************************************************/
 function applyORPromptBase(prompt, toLanguage, tone) {
     return prompt
-        .replace(/\{\{toLanguage\}\}/g,       toLanguage ?? "")
+        .replace(/\{\{toLanguage\}\}/g, toLanguage ?? "")
         .replace(/\$\{destinationLanguage\}/g, toLanguage ?? "")
-        .replace(/\{\{tone\}\}/g,             tone ?? "");
+        .replace(/\{\{tone\}\}/g, tone ?? "");
 }
 
 function applyORPromptBatch(basePrompt, text, glossary) {
     //console.debug("gloss:",glossary)
     return basePrompt
-        .replace(/\{\{text\}\}/g,     text     ?? "")
+        .replace(/\{\{text\}\}/g, text ?? "")
         .replace(/\{\{glossary\}\}/g, glossary ?? "");
 }
 
@@ -39,7 +39,7 @@ function applyORPromptBatch(basePrompt, text, glossary) {
  ****************************************************/
 function normalizeORSpellCheckIgnore(val) {
     if (typeof val === 'string') return val;
-    if (Array.isArray(val))      return val.join(',');
+    if (Array.isArray(val)) return val.join(',');
     return '';
 }
 
@@ -149,19 +149,19 @@ async function callORWithRetry(messages, apikeyOpenRouter, model, OpenAItemp, ma
 
     while (true) {
         const dataNew = orBuildPayload(model, messages, apikeyOpenRouter, OpenAItemp, maxTokens);
-        const result  = await callOpenRouter(dataNew);
+        const result = await callOpenRouter(dataNew);
         //console.debug("dataNew:", dataNew); 
         // Success — no error field means the call worked
         if (!result.error) return result;
 
         // Extract status code from "Request failed (429): ..."
-        const match      = (result.error || '').match(/Request failed \((\d+)\)/);
+        const match = (result.error || '').match(/Request failed \((\d+)\)/);
         const statusCode = match ? Number(match[1]) : 0;
-        const retryable  = statusCode === 429 || statusCode === 500;
+        const retryable = statusCode === 429 || statusCode === 500;
 
         if (!retryable || attempt >= maxRetries) return result;
 
-        const waitMs  = (attempt + 1) * 2000;
+        const waitMs = (attempt + 1) * 2000;
         let remaining = Math.ceil(waitMs / 1000);
 
         console.warn(`[OR Bulk] ${statusCode} — waiting ${remaining}s before attempt ${attempt + 2}/${maxRetries + 1}`);
@@ -396,14 +396,14 @@ async function translatePageOpenRouter(
         return 'NOK';
     }
 
-    const getBubble      = makeORBubbleCache();
+    const getBubble = makeORBubbleCache();
     const spellIgnoreStr = normalizeORSpellCheckIgnore(spellCheckIgnore);
 
     const rows = document.querySelectorAll(
         'tr.editor div.editor-panel__left div.panel-content'
     );
 
-    const batchQueue     = [];
+    const batchQueue = [];
     const immediateQueue = [];
 
     /****************************************************
@@ -435,11 +435,11 @@ async function translatePageOpenRouter(
         const plural2 = document.querySelector('#preview-' + rowId + ' .original li:nth-of-type(2)');
 
         if (plural2) {
-            const form1     = stripPluralLabel(plural1?.innerText);
-            const form2     = stripPluralLabel(plural2?.innerText);
+            const form1 = stripPluralLabel(plural1?.innerText);
+            const form2 = stripPluralLabel(plural2?.innerText);
             const rowLocale = checkLocale();
-            const tr1       = await findTransline(form1, rowLocale);
-            const tr2       = await findTransline(form2, rowLocale);
+            const tr1 = await findTransline(form1, rowLocale);
+            const tr2 = await findTransline(form2, rowLocale);
 
             if (tr1 !== 'notFound' && tr2 !== 'notFound') {
                 immediateQueue.push({
@@ -491,16 +491,16 @@ async function translatePageOpenRouter(
             if (td.querySelector('.trans_local_div')) return;
             const div = document.createElement('div');
             div.setAttribute('class', 'trans_local_div');
-            div.setAttribute('id',    'trans_local_div');
+            div.setAttribute('id', 'trans_local_div');
             div.appendChild(document.createTextNode(__('Local')));
             const ul = td.querySelector('ul.ul-plural');
             if (ul) ul.insertAdjacentElement('afterend', div);
-            else     td.appendChild(div);
+            else td.appendChild(div);
         }
 
         if (expectedForms && expectedForms > 1) {
             const observer = new MutationObserver(() => {
-                const spans     = td.querySelectorAll('span.translation-text');
+                const spans = td.querySelectorAll('span.translation-text');
                 const allFilled = spans.length >= expectedForms &&
                     [...spans].every(s => s.innerHTML.trim() !== '' && s.innerHTML.trim() !== 'empty');
                 if (allFilled) { observer.disconnect(); insertLabel(); }
@@ -520,9 +520,9 @@ async function translatePageOpenRouter(
         // Pretranslated plural
         if (item.pluralForms) {
             for (let fi = 0; fi < item.pluralForms.length; fi++) {
-                const form         = item.pluralForms[fi];
-                const preprocessed = await preProcessOriginal(item.original, replacePreVerb, 'openRouter');
-                const finalText    = await postProcessTranslation(
+                const form = item.pluralForms[fi];
+                const preprocessed = await preProcessOriginal(form.original, replacePreVerb, 'openRouter');
+                const finalText = await postProcessTranslation(
                     form.original, form.translation, replaceVerb,
                     preprocessed, 'openRouter', convertToLower, spellIgnoreStr, locale
                 );
@@ -540,10 +540,10 @@ async function translatePageOpenRouter(
 
         // Pretranslated single
         if (!item.render) {
-            //const preprocessed = await preProcessOriginal(item.original, replacePreVerb, 'openRouter');
-            const finalText    = await postProcessTranslation(
+            const preprocessed = await preProcessOriginal(item.original, replacePreVerb, 'openRouter');
+            const finalText = await postProcessTranslation(
                 item.original, item.translation, replaceVerb,
-               // preprocessed, 'openRouter', convertToLower, spellIgnoreStr, locale
+                preprocessed, 'openRouter', convertToLower, spellIgnoreStr, locale
             );
             await processTransl(
                 item.original, finalText, destlang, item.record,
@@ -555,7 +555,7 @@ async function translatePageOpenRouter(
 
         // name / URL
         const preprocessed = await preProcessOriginal(item.original, replacePreVerb, 'openRouter');
-        const finalText    = await postProcessTranslation(
+        const finalText = await postProcessTranslation(
             item.original, item.translation, replaceVerb,
             preprocessed, 'openRouter', convertToLower, spellIgnoreStr, locale
         );
@@ -568,10 +568,10 @@ async function translatePageOpenRouter(
     /****************************************************
      * BATCH — translate via OpenRouter
      ****************************************************/
-    const batchSize        = Number(openRouterBatchSize) || 10;
-    const maxParseRetries  = 2;
+    const batchSize = Number(openRouterBatchSize) || 10;
+    const maxParseRetries = 2;
     const resolvedLanguage = orResolveLanguage(destlang);
-    const resolvedTone     = orResolveTone(OpenAITone, destlang);
+    const resolvedTone = orResolveTone(OpenAITone, destlang);
 
     // Whether to ALSO send the merged glossary via the {{glossary}} placeholder.
     // Off by default: every term is already carried per-item in the "g" field,
@@ -582,7 +582,7 @@ async function translatePageOpenRouter(
     const OR_USE_MERGED_GLOSSARY = false;
 
     // Reasoning effort for the selected model (used to size the token cap).
-    const selectedModel  = OpenRouterSelect.toLowerCase();
+    const selectedModel = OpenRouterSelect.toLowerCase();
     const selectedEffort = (typeof modelConfig !== 'undefined'
         && modelConfig[selectedModel]?.reasoning?.effort) || "none";
 
@@ -594,13 +594,13 @@ async function translatePageOpenRouter(
     const basePrompt = applyORPromptBase(OpenAIPrompt, resolvedLanguage, resolvedTone);
 
     for (let i = 0; i < batchQueue.length; i += batchSize) {
-        const batch    = batchQueue.slice(i, i + batchSize);
+        const batch = batchQueue.slice(i, i + batchSize);
         const allItems = batch.flatMap(b => b.items);
 
         // Preprocess + prune glossary per item
         const enrichedItems = await Promise.all(
             allItems.map(async item => {
-                const preprocessed   = await preProcessOriginal(item.original, replacePreVerb, 'openRouter');
+                const preprocessed = await preProcessOriginal(item.original, replacePreVerb, 'openRouter');
                 const prunedGlossary = await pruneGlossary(openAiGloss, preprocessed, null);
                 //console.debug("[OR Bulk] prunedGlossary row " + item.id + " line " + item.line + ":", prunedGlossary);
                 return {
@@ -619,7 +619,7 @@ async function translatePageOpenRouter(
                 const enMatch = enrichedItems.find(en =>
                     en.id === item.id && en.line === item.line);
                 if (enMatch) {
-                    item.glossary     = enMatch.glossary;
+                    item.glossary = enMatch.glossary;
                     item.preprocessed = enMatch.preprocessed;
                 }
             }
@@ -654,7 +654,7 @@ async function translatePageOpenRouter(
         // Size the output cap for the FULL batch response (all items as JSON),
         // not a single string. Computed from the actual batch prompt so bigger
         // batches get more room and the JSON never truncates mid-array.
-        const promptTokens   = await estimateMaxTokens(batchPrompt);
+        const promptTokens = await estimateMaxTokens(batchPrompt);
         const batchMaxTokens = computeMaxTokens(promptTokens, selectedModel, { effort: selectedEffort });
 
         let parsed = null;
@@ -689,7 +689,7 @@ async function translatePageOpenRouter(
                 const progressbar = document.querySelector('.indeterminate-progress-bar');
                 if (progressbar) progressbar.style.display = 'none';
 
-                const match      = (result.error || '').match(/Request failed \((\d+)\)/);
+                const match = (result.error || '').match(/Request failed \((\d+)\)/);
                 const statusCode = match ? match[1] : 'unknown';
                 messageBox("warning", `OpenRouter error ${statusCode}:<br>${result.error}`);
                 return 'STOPPED';
@@ -718,9 +718,9 @@ async function translatePageOpenRouter(
         // Write results — match by id, use position for plurals
         for (const group of batch) {
             for (const item of group.items) {
-                const allForId  = parsed.filter(r => normalizeORId(r.i ?? '') === normalizeORId(item.id));
+                const allForId = parsed.filter(r => normalizeORId(r.i ?? '') === normalizeORId(item.id));
                 const lineIndex = Number(item.line ?? 1) - 1;
-                const res       = allForId[lineIndex] ?? allForId[0] ?? null;
+                const res = allForId[lineIndex] ?? allForId[0] ?? null;
 
                 if (!res) {
                     console.warn('[OR Bulk] No match for id=' + item.id + ' line=' + item.line +
@@ -737,8 +737,8 @@ async function translatePageOpenRouter(
                     item.original, translation, replaceVerb,
                     item.original, 'openRouter', convertToLower, spellIgnoreStr, locale
                 );
-                 //console.debug("plural_line:",String(item.line))
-                await processTransl(item.original, finalText, destlang,group.record, group.id, group.type,String(item.line), locale, convertToLower, getBubble(group.id)
+                //console.debug("plural_line:",String(item.line))
+                await processTransl(item.original, finalText, destlang, group.record, group.id, group.type, String(item.line), locale, convertToLower, getBubble(group.id)
                 );
             }
         }

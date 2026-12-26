@@ -14,7 +14,6 @@ let replacePreVerb = [];
 //let youPlaceholderMap = {}; // Will store mapping like { __YOU_0__: "you", __YOUR_0__: "your" }
 const placeholderTagMap = {};
 let originalReplaceCounter = 0;
-let placeholderMap = {}
 
 function getCallerDetails() {
     const error = new Error();
@@ -89,12 +88,6 @@ function setPostTranslationReplace(postTranslationReplace, formal) {
 
 
 
-// Stores used to restore the originals after translation.
-// placeholderMap and spaceMap are assumed to be declared elsewhere in your file, as before.
-let codeStore = [];      // codevar1 -> codeStore[0], codevar2 -> codeStore[1], ...
-let linkStore = [];      // linkvar1 / XXX1 / {linkvar1} -> linkStore[0], ...
-let specialCharMap = {}; // "special_var1" -> original character(s), "YYY1" -> ...
-
 // Placeholder regex shared by lingvanex, groq, Ollama and LMstudio
 
 const INLINE_PLACEHOLDER_REGEX = /%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi;
@@ -113,13 +106,32 @@ function replaceWithTokens(text, regex, makeToken, store) {
     });
 }
 
+// Tokens per original: which token stands for which text. preProcessOriginal fills it and
+// postProcessTranslation reads it, so strings that are translated at the same time do not mix.
+const tokenStore = new Map();
+const TOKEN_STORE_MAX = 5000;
+
+function getTokens(original, translator) {
+    if (NO_TOKEN_CALLERS.includes(translator || "")) return [];
+    return tokenStore.get(original) || tokenizeOriginal(original, [], translator).tokens;
+}
+
 async function preProcessOriginal(original, preverbs, translator) {
-    //console.debug("translator:", translator);
+    const result = tokenizeOriginal(original, preverbs, translator);
+    if (tokenStore.size >= TOKEN_STORE_MAX) tokenStore.delete(tokenStore.keys().next().value);
+    tokenStore.delete(original);
+    tokenStore.set(original, result.tokens);
+    return result.text;
+}
+
+// late: restore after the wording has been corrected (code, tags, links of openRouter)
+function tokenizeOriginal(original, preverbs, translator) {
+    const tokens = [];
+    const keep = (late) => (token, value) => tokens.push({ token, value, late });
 
     // 1. Protect <code>...</code> blocks once, before the preverbs are applied
-    codeStore = [];
     original = replaceWithTokens(original, codeRegex, (n) => `codevar${n + 1}`,
-        (token, match) => codeStore.push(match));
+        keep(true));
 
     // 2. Apply the preverbs, otherwise the APIs will not translate the text
     //    because of the presence of the formal words
@@ -135,9 +147,8 @@ async function preProcessOriginal(original, preverbs, translator) {
 
     // 3. openRouter: protect links before the special characters are replaced
     if (translator === "openRouter") {
-        linkStore = [];
         original = replaceWithTokens(original, linkRegex, (n) => `linkvar${n + 1}`,
-            (token, match) => linkStore.push(match));
+            keep(true));
         //console.debug("preProcessOriginal openRouter after link protection:", original)
     }
 
@@ -145,9 +156,8 @@ async function preProcessOriginal(original, preverbs, translator) {
     const noSpecialChar = ["lingvanex", "LMstudio", "NLPCLoud", "google", "Ollama", "openRouter"];
     if (!noSpecialChar.includes(translator)) {
         // Start with 1, otherwise translation APIs alter the zero value
-        specialCharMap = {};
         original = replaceWithTokens(original, specialChar, (n) => `<x id="special_var${n + 1}"/>`,
-            (token, match, n) => { specialCharMap[`special_var${n + 1}`] = match; });
+            keep(true));
     }
 
     // 5. Translator-specific step: exactly one case runs
@@ -169,18 +179,16 @@ async function preProcessOriginal(original, preverbs, translator) {
             break;
 
         case "google":
-            original = replaceWithTokens(original, placeHolderRegex, (n) => `[${n}]`);
+            original = replaceWithTokens(original, placeHolderRegex, (n) => `[${n}]`, keep(false));
             break;
 
         case "NLPCLoud":
             // Start with 1, otherwise translation APIs alter the zero value
-            specialCharMap = {};
             original = replaceWithTokens(original, specialChar, (n) => `YYY${n + 1}`,
-                (token, match) => { specialCharMap[token] = match; });
+                keep(false));
 
-            linkStore = [];
             original = replaceWithTokens(original, linkRegex, (n) => `XXX${n + 1}`,
-                (token, match) => linkStore.push(match));
+                keep(false));
             break;
 
         case "deepl":
@@ -188,12 +196,11 @@ async function preProcessOriginal(original, preverbs, translator) {
             original = original.replace(/\r\n|\n|\r/g, "<x>mylinefeed</x>");
             original = original.replaceAll("\t", "<x>mytb</x>");
 
-            placeholderMap = {};
             original = replaceWithTokens(original, placeHolderRegex, (n) => `<x id="var${n}"/>`,
-                (token, match) => { placeholderMap[token] = match; });
+                keep(false));
 
             // Markup containing & and ; makes the translation fail
-            original = replaceWithTokens(original, markupRegex, (n) => `{mymark_var${n + 1}}`);
+            original = replaceWithTokens(original, markupRegex, (n) => `{mymark_var${n + 1}}`, keep(false));
             break;
         case "meta":
             // No preprocessing needed
@@ -206,35 +213,30 @@ async function preProcessOriginal(original, preverbs, translator) {
         case "lingvanex":
             break;
         case "groq":
-            placeholderMap = {};
             original = replaceWithTokens(original, INLINE_PLACEHOLDER_REGEX, (n) => `<x id="var${n}"/>`,
-                (token, match) => { placeholderMap[token] = match; });
+                keep(false));
             break;
 
         case "Ollama":
-            placeholderMap = {};
             original = replaceWithTokens(original, INLINE_PLACEHOLDER_REGEX, (n) => `<x id="var${n}"/>`,
-                (token, match) => { placeholderMap[token] = match; });
+                keep(false));
 
-            linkStore = [];
             original = replaceWithTokens(original, linkRegex, (n) => `linkvar${n + 1}`,
-                (token, match) => linkStore.push(match));
+                keep(false));
 
             // Markup containing & and ; makes the translation fail
-            original = replaceWithTokens(original, markupRegex, (n) => `{mymark_var${n + 1}}`);
+            original = replaceWithTokens(original, markupRegex, (n) => `{mymark_var${n + 1}}`, keep(false));
             break;
 
         case "LMstudio": {
             // Markup containing & and ; makes the translation fail
-            original = replaceWithTokens(original, markupRegex, (n) => `{myymark_var${n + 1}}`);
+            original = replaceWithTokens(original, markupRegex, (n) => `{myymark_var${n + 1}}`, keep(false));
 
-            linkStore = [];
             original = replaceWithTokens(original, linkRegex, (n) => `{linkvar${n + 1}}`,
-                (token, match) => linkStore.push(match));
+                keep(false));
 
-            placeholderMap = {};
             original = replaceWithTokens(original, INLINE_PLACEHOLDER_REGEX, (n) => `[[mVar_${n + 1}]]`,
-                (token, match) => { placeholderMap[token] = match; });
+                keep(false));
 
             // LMstudio removes line feeds and tabs, so protect them
             original = original.replace(/\r\n|\n|\r|\t/g,
@@ -247,15 +249,16 @@ async function preProcessOriginal(original, preverbs, translator) {
         }
 
         case "OpenAI":
-            original = replaceWithTokens(original, placeHolderRegex, (n) => `{var ${n + 1}}`);
+            original = replaceWithTokens(original, placeHolderRegex, (n) => `{var ${n + 1}}`, keep(false));
             original = original.replaceAll(".{", ". {");
             break;
 
         default:
-            console.warn(`preProcessOriginal: unknown translator "${translator}"`);
+            // No specific preprocessing
+            break;
     }
     //console.debug("reProcessOriginal after processing:", original)
-    return original;
+    return { text: original, tokens };
 }
 function startsWithCapital(word) {
     return /[A-Z]/.test(word.charAt(0))
@@ -289,702 +292,184 @@ function escapeRegex(string) {
     return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // escapes all regex metacharacters
 }
 
+/* ------------------------------------------------------------------ *
+ * postProcessTranslation: one function per step
+ * ------------------------------------------------------------------ */
+// Callers that check an existing translation; there are no API tokens to restore
+const NO_TOKEN_CALLERS = ["", "checkEntry", "checkpage", "translatepage", "populateWithTM", "CompairLocal"];
+const CALENDAR_CONTEXTS = ["short day name", "month name"];
+
+// Regex that also finds a token when the API changed its spacing, case or closing
+function tokenRegex(token) {
+    const tag = token.match(/^<x id="(\w+)"\/>$/);
+    if (tag) {
+        // Models sometimes drop, escape or change a quote: <x id="special_var3/>
+        const quote = `(?:\\\\?["'\u201C\u201D\u2018\u2019]|&quot;)?`;
+        return new RegExp(`<x\\s*id\\s*=\\s*${quote}${tag[1]}(?!\\d)${quote}\\s*(?:/\\s*>|>\\s*</x>|>)`, "gi");
+    }
+    const word = token.match(/^\{?((?:linkvar|codevar|XXX|YYY)\d+)\}?$/);
+    if (word) return new RegExp(`\\{?${word[1]}\\}?`, "gi");
+    const bracket = token.match(/^(\[\[|\[|\{)(.+?)(\]\]|\]|\})$/);
+    if (bracket) return new RegExp(`${escapeRegExp(bracket[1])}\\s*${escapeRegExp(bracket[2])}\\s*${escapeRegExp(bracket[3])}`, "g");
+    return new RegExp(escapeRegExp(token), "g");
+}
+
+// Last created token first, because a later token can contain an earlier one
+function restoreTokens(text, tokens, late) {
+    for (let i = tokens.length - 1; i >= 0; i--) {
+        if (tokens[i].late === late) {
+            text = text.replace(tokenRegex(tokens[i].token), () => tokens[i].value);
+        }
+    }
+    return text;
+}
+
+// Only what is really specific for one API belongs here; no placeholders
+const API_CLEANUP = {
+    deepl: (text) => text
+        .replaceAll("<x>mylinefeed</x>", "\n")
+        .replaceAll("<x>mytb</x>", "\t")
+        .replaceAll("<x>semicolon</x>", ";")
+        .replaceAll(" &gt; ", " > ")
+        .replaceAll(" &gt", " >"),
+
+    LMstudio: (text) => restoreMultiSpaces(text, spaceMap)
+        .replace(/__\[mytab\d+\]__|<mytab\d+>|mytab/g, "\t")
+        .replace(/<code>placeholder\d+<\/code>/g, "\n"),
+
+    Ollama: (text, original, preProcessed) => {
+        for (const [marker, char] of [["__TAB__", "\t"], ["__CRLF__", "\r\n"], ["__LF__", "\n"]]) {
+            text = text.replaceAll(marker, (preProcessed || "").includes(marker) ? char : "");
+        }
+        return removeTrailingNewline(normalizeExtraNewlines(original, text));
+    },
+
+    // OpenAI sometimes adds a period or quotes that are not in the original
+    OpenAI: (text, original) => {
+        if (text.endsWith(".") && !original.endsWith(".")) text = text.slice(0, -1);
+        for (const quote of ["'", '"']) {
+            if (text.startsWith(quote) && !original.startsWith(quote)) text = text.slice(1);
+            if (text.endsWith(quote) && !original.endsWith(quote)) text = text.slice(0, -1);
+        }
+        return text;
+    }
+};
+
+function fixTagSpacing(text) {
+    // Blank between </a> and the next word, but not before , ) : etc.
+    text = text.replace(/<\/a>(?=[\p{L}\p{N}(])/u, "</a> ");
+    // Google adds a blank between > and "." (issue #254)
+    return text.replace("> .", ">.");
+}
+
+function isAllCapsWord(s) {
+    return typeof s === "string" && s.length > 1 && /\p{Lu}/u.test(s) && s === s.toUpperCase();
+}
+
+// Applies the user's replace list.
+// keepCapitalAtStart: leave a capitalized word at the start of a sentence untouched
+function applyReplaceList(text, replaceList, spellCheckIgnore, keepCapitalAtStart, replLog) {
+    const ignoreWords = new Set(
+        (spellCheckIgnore || "").split(/\r?\n/).map(w => w.trim().toLowerCase()).filter(Boolean)
+    );
+
+    for (const [rawSearch, replacement] of replaceList) {
+        // A line without a comma has no replacement
+        if (!rawSearch || typeof replacement !== "string") continue;
+        const searchWord = rawSearch.replaceAll("&#44;", ","); // issue #291
+        if (ignoreWords.has(searchWord.toLowerCase()) || isProtected(text, searchWord)) continue;
+
+        const firstWord = replacement.match(/^[\p{L}\p{N}]+/u);
+        const startsWithAcronym = firstWord !== null && isAllCapsWord(firstWord[0]);
+
+        const before = text;
+        text = text.replace(buildWordRegex(searchWord), (match, offset, fullString) => {
+            if (replacement === "" || startsWithAcronym) return replacement;
+            if (isAllCapsWord(match)) return match;
+
+            const isSentenceStart = /(?:^|[.?!])\s*$|[.?!]\s*\(\s*$/.test(fullString.slice(0, offset));
+            const hasCapital = match.charAt(0) !== match.charAt(0).toLowerCase();
+            if (keepCapitalAtStart && isSentenceStart && hasCapital) return match;
+
+            const first = replacement.charAt(0);
+            return (isSentenceStart ? first.toUpperCase() : first.toLowerCase()) + replacement.slice(1);
+        });
+        if (text !== before) replLog.push([searchWord, replacement]);
+    }
+    return text;
+}
+
+// Dutch: lowercase after the first ": " and the first "; "
+function lowerAfterPunctuation(text, spellCheckIgnore) {
+    const colon = text.indexOf(": ");
+    if (colon !== -1) {
+        const start = colon + 2;
+        const end = findFirstBlankAfter(text, start);
+        const word = end === -1 ? null : text.substring(start, end);
+        const ignored = word !== null && (spellCheckIgnore || "").split("\n").includes(word);
+        const firstTwo = text.substr(start, 2);
+        if (!ignored && firstTwo !== firstTwo.toUpperCase()) {
+            text = text.slice(0, start) + text.charAt(start).toLowerCase() + text.slice(start + 1);
+        }
+    }
+    // Not after the ; of an entity like &amp;
+    return text.replace(/(?<!&#?\w{1,8}); ./, (m) => m.toLowerCase());
+}
+
 function postProcessTranslation(original, translatedText, replaceVerb, originalPreProcessed, translator, convertToLower, spellCheckIgnore, locale, replLog, mycontext = "") {
-    if (!replLog) replLog = []
-    var pos;
-    var index = 0;
-    var foundIgnore;
-    let formal = checkFormal(false);
-    const verbMap = Object.fromEntries(replaceVerb.map(v => [v[0], v[1]]));
-    const verbRegex = new RegExp(replaceVerb.map(v => escapeRegex(v[0])).join('|'), 'g');
-    const traceDash = (stap, txt) => {
-        if (txt && !txt.includes("\u2014")) console.warn("— VERDWENEN na:", stap, JSON.stringify(txt));
+    replLog = replLog || [];
+    const isDutch = locale === "nl" || locale === "nl-be";
+    const isCalendarContext = CALENDAR_CONTEXTS.includes((mycontext || "").trim().toLowerCase());
+    const tokens = getTokens(original, translator);
+    const debug = (step, value) => {
+        if (toBoolean(DebugMode)) console.debug(`postProc [${translator}] ${step}:`, value);
     };
-    if (toBoolean(DebugMode)) {
-        console.debug("postProc original: ", original);
-        console.debug("postProc translatedText :", translatedText);
-        // console.debug("postProc replaceVerb :", replaceVerb);
-        console.debug("postProc originalPreProcessed :", originalPreProcessed);
-        // console.debug("postProc spellCheckIgnore :", spellCheckIgnore);
-        console.debug("postProc translator :", translator);
-        // console.debug("postProc Formal: ",formal)
+    debug("original", original);
+    debug("translated", translatedText);
+
+    // 1. Clean up the raw API answer
+    let text = translatedText.replace(/<think>[\s\S]*?<\/think>\s*/gi, "").trim();
+    text = processPlaceholderSpaces(originalPreProcessed, text).replaceAll("  ]", "]");
+    if (API_CLEANUP[translator]) text = API_CLEANUP[translator](text, original, originalPreProcessed);
+
+    // 2. Restore placeholders; tags and code stay protected until step 4
+    text = restoreTokens(text, tokens, false);
+    text = fixTagSpacing(text);
+    debug("placeholders restored", text);
+
+    // 3. Improve the wording
+    if (isDutch && toBoolean(Rearrange_Sentences)) {
+        const before = text;
+        text = fixUILabelSmart(text, 6);
+        if (text !== before) replLog.push([before, text]);
     }
-    // if we have reasoning models then we need to remove the <think> tags and the content between them, because that is not part of the translation but only for reasoning
-    translatedText = translatedText
-        .replace(/<think>[\s\S]*?<\/think>\s*/gi, '')
-        .trim();
-
-    if (originalPreProcessed != "") {
-        translatedText = processPlaceholderSpaces(originalPreProcessed, translatedText);
-    }
-    else {
-        translatedText = translatedText
-    }
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after processPlaceholderSpaces", translatedText);
-
-
-    // 09-05-2021 PSS fixed issue  #67 a problem where Google adds two blanks within the placeholder
-    translatedText = translatedText.replaceAll("  ]", "]");
-    // This section replaces the placeholders so they become html entities
-    if (translator == "google") {
-
-        const matches = original.matchAll(placeHolderRegex);
-        if (matches != null) {
-            let index = 0;
-            for (const match of matches) {
-                translatedText = translatedText.replaceAll(`[${index}]`, match[0]);  // <-- match[0] ipv match
-                index++;
-            }
-        }
-        //console.debug("we are in google post process after replacing", "'"+ translatedText + "'")
-        //translatedText =  restorePlaceholdersAfterTranslation(translatedText, original)
-    }
-    else if (translator == "lingvanex" || translator == 'meta') {
-        // We need to put back the %s etc
-        // Vervang elk token terug door zijn originele waarde
-        for (const [token, originalValue] of Object.entries(placeholderMap)) {
-            const regex = new RegExp(escapeRegExp(token), "g"); // globale match
-            translatedText = translatedText.replace(regex, originalValue);
-
-        }
-        // const matches = original.matchAll(placeHolderRegex);
-        // if (matches != null) {
-        //  let index = 0;
-        //  for (const match of matches) {
-        //    translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-        //   index++;
-        //}
-        // }
-    }
-    else if (translator == "groq" || translator == "cerebras") {
-        //console.debug("we are in groq post process before replacing placeholders:", translatedText)
-        // for (const [token, originalValue] of Object.entries(placeholderMap)) {
-        //     translatedText = translatedText.replaceAll(token, originalValue);
-        // }
-
-        // placeholderRegex is defined in functions.js
-        const matches = original.matchAll(placeHolderRegex);
-        if (matches != null) {
-            let index = 0;
-            for (const match of matches) {
-                translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-                index++;
-            }
-        }
-        //console.debug("we are in groq post process after replacing placeholders:", translatedText)
-    }
-
-    else if (translator == "Ollama") {
-        //console.debug("we are in Ollama post process before replacing placeholders:", translatedText)
-
-        // We need to put back the %s etc
-        for (const token in placeholderMap) {
-            const originalValue = placeholderMap[token];
-            // Make token safe for regex use
-            const escapedToken = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            // Replace all occurrences in translatedText
-            translatedText = translatedText.replace(new RegExp(escapedToken, 'g'), originalValue);
-        }
-
-        const markers = [
-            { marker: "__TAB__", replacement: "\t" },
-            { marker: "__CRLF__", replacement: "\r\n" },
-            { marker: "__LF__", replacement: "\n" }
-        ];
-
-        markers.forEach(({ marker, replacement }) => {
-            if (originalPreProcessed.includes(marker)) {
-                // Restore the marker to real character
-                translatedText = translatedText.replace(new RegExp(marker, "g"), replacement);
-            } else {
-                // Remove marker even if attached to other characters
-                translatedText = translatedText.replace(new RegExp(marker + "(?=\\S|$)", "g"), "");
-            }
-        });
-        // Controleer of het originele tekst eindigt met newline
-        // const hasTrailingNewline = /\r?\n$/.test(original);
-
-        translatedText = normalizeExtraNewlines(original, translatedText)
-        translatedText = removeTrailingNewline(translatedText)
-
-        const linkmatches = original.match(linkRegex);
-        //console.debug("linkmatches:",linkmatches)
-        if (linkmatches != null) {
-            index = 1;
-            for (const match of linkmatches) {
-                translatedText = translatedText.replace(`linkvar${index}`, match);
-                index++;
-            }
-        }
-        const markupmatches = original.match(markupRegex);
-        index = 1;
-        if (markupmatches != null) {
-            for (const markupmatch of markupmatches) {
-                translatedText = translatedText.replace(`{mymark_var${index}}`, markupmatch);
-                index++;
-            }
-        }
-        const ollamamatches = original.matchAll(placeHolderRegex);
-        if (ollamamatches != null) {
-            let index = 0;
-            for (const match of ollamamatches) {
-                translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-                translatedText = translatedText.replaceAll(`<x id="var${index}">`, match[0]);  // <-- match[0] ipv match
-                index++;
-            }
-        }
-    }
-    else if (translator == "deepl") {
-        for (const token in placeholderMap) {
-            const originalValue = placeholderMap[token];
-
-            // Make token safe for regex use
-            const escapedToken = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-            // Replace all occurrences in translatedText
-            translatedText = translatedText.replace(new RegExp(escapedToken, 'g'), originalValue);
-        }
-        //console.debug("translated after replacing placeholders for deepl:", translatedText)
-        // We need to replace & and ; before sending the string to DeepL, because DeepL does not hanle them but crashes
-        const markupmatches = original.match(markupRegex);
-        index = 1;
-        if (markupmatches != null) {
-            for (const markupmatch of markupmatches) {
-                translatedText = translatedText.replace(`{mymark_var${index}}`, markupmatch);
-                index++;
-            }
-        }
-
-        // Deepl does remove crlf so we need to replace them after sending them to the API
-        translatedText = translatedText.replaceAll("<x>mylinefeed</x>", "\n");
-        // translatedText = translatedText.replaceAll("<x>mylinefeed</x>", "\n");
-        // Deepl does remove tabs so we need to replace them after sending them to the API
-        translatedText = translatedText.replaceAll("<x>mytb</x>", "\t");
-        translatedText = translatedText.replaceAll("<x>semicolon</x>", ";");
-        translatedText = translatedText.replaceAll(" &gt; ", " > ");
-        translatedText = translatedText.replaceAll(" &gt", " >");
-        const linkmatches = original.match(linkRegex);
-
-        if (linkmatches != null) {
-            index = 1;
-            for (const match of linkmatches) {
-                translatedText = translatedText.replace(`{linkvar${index}}`, match);
-                index++;
-            }
-        }
-
-        const matches = original.matchAll(placeHolderRegex);
-        if (matches != null) {
-            let index = 0;
-            for (const match of matches) {
-                translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-                index++;
-            }
-        }
-        //console.debug("postProcess translated after replacing placeholders for deepl:", translatedText) 
-    }
-    else if (translator == "gemini") {
-        let previewNewText = translatedText
-
-    }
-    else if (translator == "LMstudio") {
-        // We need to replace & back \
-        // We need to restore multiple spaces first
-        translatedText = restoreMultiSpaces(translatedText, spaceMap);
-
-        //console.debug("we are in LMstudio:",translatedText)
-        const markupmatches = original.match(markupRegex);
-        index = 1;
-        if (markupmatches != null) {
-            for (const markupmatch of markupmatches) {
-                translatedText = translatedText.replace(`{myymark_var${index}}`, markupmatch);
-                index++;
-            }
-        }
-        //console.debug("translated before replacing tabs chars LMstudio:", translatedText)
-        translatedText = translatedText.replace(/__\[mytab\d+\]__/g, '\t');
-        translatedText = translatedText.replace(/<code>placeholder\d+<\/code>/g, '\n');
-        translatedText = translatedText.replace(/<mytab\d+>/g, '\t');
-        translatedText = translatedText.replaceAll("mytab", "\t");
-        //  translatedText = translatedText.replace(/<mylinefeed\d+>/g, '\n');
-        const linkmatches = original.match(linkRegex);
-
-        if (linkmatches != null) {
-            index = 1;
-            for (const match of linkmatches) {
-                translatedText = translatedText.replace(`{linkvar${index}}`, match);
-                index++;
-            }
-        }
-        // placeholderMap = { token: origineleWaarde }
-        translatedText = restorePlaceholders(translatedText, placeholderMap)
-
-    }
-
-    else if (translator == "NLPCLoud") {
-
-        let charmatches = original.matchAll(specialChar);
-        if (charmatches != null) {
-            let index = 1;
-            for (const charmatch of charmatches) {
-                // Put back the original matched value
-                translatedNewText = translatedNewText.replace(
-                    `YYY${index}`,
-                    charmatch
-                );
-                index++;
-            }
-        }
-        const linkmatches = original.match(linkRegex);
-
-        if (linkmatches != null) {
-            index = 1;
-            for (const match of linkmatches) {
-                translatedNewText = translatedNewText.replace(`XXX${index}`, match);
-                index++;
-            }
-        }
-    }
-    else if (translator == "OpenAI") {
-
-        // 06-07-2023 PSS fix for issue #301 translation by OpenAI of text within the link
-
-        if (translatedText.endsWith(".") == true) {
-            if (original.endsWith(".") != true) {
-                translatedText = translatedText.substring(0, translatedText.length - 1)
-            }
-        }
-        // placeholderRegex is defined in functions.js
-        var matches = original.matchAll(placeHolderRegex);
-        if (matches != null) {
-            let index = 0;
-            for (const match of matches) {
-                translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-                index++;
-            }
-        }
-        matches = original.matchAll(placeHolderRegex);
-        if (matches != null) {
-            let index = 1;
-            for (const match of matches) {
-                translatedText = translatedText.replaceAll(`{var ${index}}`, match[0]);  // <-- match[0] ipv match
-                //translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-                index++;
-            }
-        }
-        // OpenAI adds sometimes a "'" due to the placeholder at te beginning of the line like '<x>1</x>'
-        // So we need to remove the "'"
-        if (translatedText.startsWith("'") == true) {
-            if (original.startsWith("'") != true) {
-                translatedText = translatedText.substring(1, translatedText.length)
-            }
-        }
-        if (translatedText.endsWith("'") == true) {
-            if (original.endsWith("'") != true) {
-                translatedText = translatedText.substring(0, translatedText.length - 1)
-            }
-        }
-
-        if (translatedText.startsWith('"') == true) {
-            if (original.startsWith('"') != true) {
-                translatedText = translatedText.substring(1, translatedText.length)
-            }
-        }
-        if (translatedText.endsWith('"') == true) {
-            if (original.endsWith('"') != true) {
-                translatedText = translatedText.substring(0, translatedText.length - 1)
-            }
-        }
-        if (translatedText.startsWith("'") == true && translatedText.endsWith('"') == true) {
-            if (original.startsWith("'") != true && original.endsWith('"') != true)
-                translatedText = translatedText.substring(1, translatedText.length)
-            translatedText = translatedText.substring(0, translatedText.length - 1)
-        }
-    }
-    if (toBoolean(DebugMode)) console.debug("before tag check:", translatedText);
-    // check if there is a blank after the tag 
-    pos = translatedText.indexOf("</a>");
-    found = translatedText.substring(pos, pos + 5);
-    if (found.substr(found.length - 1) != " ") {
-        if (found.substr(found.length - 1) != "." && found.substr(found.length - 1) != "<" && found.length == 5) {
-            translatedText = translatedText.replace("</a>", "</a> ");
-        }
-    }
-    // check if there is a blank between end tag ">" and "." as Google ads that automatically
-    // fix for issue #254
-    pos = translatedText.indexOf("> .");
-    if (pos != -1) {
-        translatedText = translatedText.replace("> .", ">");
-    }
-    if (locale == "nl" || locale == "nl-be") {
-        // reordering of the sentence
-        if (toBoolean(Rearrange_Sentences)) {
-            const beforeRearrange = translatedText;
-            translatedText = fixUILabelSmart(translatedText, maxWords = 6);
-            if (translatedText !== beforeRearrange) {
-                replLog.push([beforeRearrange, translatedText]);
-            }
-        }
-    }
-
-    // for short sentences sometimes the Capital is not removed starting from the first one, so correct that if param is set
-    //console.debug("Before replacement:", translatedText)
-    if (toBoolean(DebugMode)) console.debug("before replacement 706:", translatedText);
     if (convertToLower == true) {
-        //console.debug("conversion lowercase is on:", translatedText)
-        translatedText = convert_lower(translatedText, spellCheckIgnore);
-        // if the uppercase verbs are set to lower we need to reprocess the sentences otherwise you need to add uppercase variants as well!!
-
-        // Build the ignore lookup once, from the newline-separated spellCheckIgnore text
-        const ignoreWords = new Set(
-            (spellCheckIgnore || '')
-                .split(/\r?\n/)
-                .map(w => w.trim().toLowerCase())
-                .filter(w => w.length > 0)
-        );
-
-        // Hulpfunctie: true als het woord letters bevat en die allemaal hoofdletters zijn (bijv. "BTW", "KVK")
-        const isAllCaps = (s) =>
-            typeof s === 'string' &&
-            s.length > 1 &&
-            /\p{Lu}/u.test(s) &&
-            s === s.toUpperCase();
-
-        // Hulpfunctie: true als het eerste woord een afkorting is (bijv. "BTW", "BTW-nummer", "BTW nummer")
-        const startsWithAcronym = (s) => {
-            if (typeof s !== 'string') return false;
-            const firstWord = s.match(/^[\p{L}\p{N}]+/u);
-            return firstWord !== null && isAllCaps(firstWord[0]);
-        };
-
-        // Shared replace callback: same casing rules for both sub-paths
-        const makeReplacer = (replacement) => (match, offset, fullString) => {
-            if (typeof replacement !== 'string' || replacement.length === 0) {
-                return replacement;
-            }
-
-            // 1. Vervanging begint met een afkorting (bijv. "BTW" of "BTW "):
-            //    altijd toepassen, hoofdletters ongewijzigd laten
-            if (startsWithAcronym(replacement)) {
-                return replacement;
-            }
-
-            // 2. Woord in de tekst helemaal in hoofdletters (bijv. "VIES"): niet vervangen
-            if (isAllCaps(match)) {
-                return match;
-            }
-
-            // Determine sentence position
-            const before = fullString.slice(0, offset);
-            const isSentenceStart =
-                /^\s*$/.test(before) ||
-                /[.?!]\s*$/.test(before) ||
-                /[.?!]\s*\(\s*$/.test(before);
-
-            // 3. At sentence start, a word that already begins with a capital
-            //    is legitimately capitalized -> leave it untouched
-            const startsWithCapital =
-                match.charAt(0) !== match.charAt(0).toLowerCase();
-            if (isSentenceStart && startsWithCapital) {
-                return match;
-            }
-
-            // 4. Normalize replacement to lowercase-first, regardless of how it's stored in the list
-            const rep = replacement.charAt(0).toLowerCase() + replacement.slice(1);
-
-            return isSentenceStart
-                ? rep.charAt(0).toUpperCase() + rep.slice(1)
-                : rep;
-        };
-
-        for (let i = 0; i < replaceVerb.length; i++) {
-            // 30-12-2021 PSS need to improve this, because Deepl does not accept '#' so for now allow to replace it
-
-            if (replaceVerb[i][1] != '#' && replaceVerb[i][1] != '&') {
-                // PSS solution for issue #291
-                replaceVerb[i][0] = replaceVerb[i][0].replaceAll("&#44;", ",")
-                const searchWord = replaceVerb[i][0];
-                const replacement = replaceVerb[i][1];
-
-                // Skip if inside URL or in the ignore list
-                //let inUrl = CheckUrl(translatedText, searchWord);
-                let inUrl = isProtected(translatedText, searchWord);
-                let inIgnore = ignoreWords.has(searchWord.toLowerCase());
-
-                if (!inUrl && !inIgnore) {
-                    const wordRegex = buildWordRegex(searchWord);
-
-                    const beforeReplace = translatedText;
-                    translatedText = translatedText.replace(wordRegex, makeReplacer(replacement));
-
-                    if (replLog && translatedText !== beforeReplace) {
-                        replLog.push([searchWord, replacement]);
-                    }
-                }
-            }
-            else {
-                // PSS solution for issue #291
-                const searchWord = replaceVerb[i][0];
-                const replacement = replaceVerb[i][1];
-
-                // Skip if inside URL or in the ignore list
-                //let inUrl = isInsideButtonOrUrl(translatedText, searchWord);
-                let inUrl = isProtected(translatedText, searchWord);
-                let inIgnore = ignoreWords.has(searchWord.toLowerCase());
-
-                if (!inUrl && !inIgnore) {
-                    const wordRegex = buildWordRegex(searchWord);
-
-                    const beforeReplace = translatedText;
-                    translatedText = translatedText.replace(wordRegex, makeReplacer(replacement));
-
-                    if (replLog && translatedText !== beforeReplace) {
-                        replLog.push([searchWord, replacement]);
-                    }
-                    // translatedText = correctSentence(translatedText, spellCheckIgnore);
-                }
-            }
-        }
+        text = convert_lower(text, spellCheckIgnore || "");
+        text = applyReplaceList(text, replaceVerb, spellCheckIgnore, true, replLog);
     }
-    else {
-        //console.debug("conversion lowercase is off:", translatedText)
-        // we need to check if the word from the sentence is present in the ignorelist with capital, and the word does not have a capital
-
-        // Build the ignore lookup once, from the newline-separated spellCheckIgnore text
-        const ignoreWords = new Set(
-            (spellCheckIgnore || '')
-                .split(/\r?\n/)             // handles both \n and \r\n line endings
-                .map(w => w.trim().toLowerCase())
-                .filter(w => w.length > 0)  // skip empty lines
-        );
-        if ((mycontext || '').trim().toLowerCase() !== 'short day name' && (mycontext || '').trim().toLowerCase() !== 'month name') {
-
-            // Hulpfunctie: true als het woord letters bevat en die allemaal hoofdletters zijn (bijv. "BTW", "KVK")
-            const isAllCaps = (s) =>
-                typeof s === 'string' &&
-                s.length > 1 &&
-                /\p{Lu}/u.test(s) &&
-                s === s.toUpperCase();
-
-            // Hulpfunctie: true als het eerste woord een afkorting is (bijv. "BTW", "BTW-nummer", "BTW nummer")
-            const startsWithAcronym = (s) => {
-                if (typeof s !== 'string') return false;
-                const firstWord = s.match(/^[\p{L}\p{N}]+/u);
-                return firstWord !== null && isAllCaps(firstWord[0]);
-            };
-
-            for (let i = 0; i < replaceVerb.length; i++) {
-                const searchWord = replaceVerb[i][0];
-                const replacement = replaceVerb[i][1];
-
-                //let inUrl = isInsideButtonOrUrl(translatedText, searchWord);
-                let inUrl = isProtected(translatedText, searchWord);
-                let inIgnore = ignoreWords.has(searchWord.toLowerCase());
-
-                if (!inUrl && !inIgnore) {
-                    const wordRegex = buildWordRegex(searchWord);
-
-                    // Remember the text so we can detect if this entry changed anything
-                    const beforeReplace = translatedText;
-
-                    translatedText = translatedText.replace(wordRegex, (match, offset, fullString) => {
-                        if (typeof replacement !== 'string' || replacement.length === 0) {
-                            return replacement;
-                        }
-
-                        // 1. Vervanging begint met een afkorting (bijv. "BTW" of "BTW "):
-                        //    altijd toepassen, hoofdletters ongewijzigd laten
-                        if (startsWithAcronym(replacement)) {
-                            return replacement;
-                        }
-
-                        // 2. Woord in de tekst helemaal in hoofdletters (bijv. "VIES"): niet vervangen
-                        if (isAllCaps(match)) {
-                            return match;
-                        }
-
-                        // Normalize replacement to lowercase-first, regardless of how it's stored in the list
-                        const rep = replacement.charAt(0).toLowerCase() + replacement.slice(1);
-
-                        // Determine sentence position
-                        const before = fullString.slice(0, offset);
-                        const isSentenceStart =
-                            /^\s*$/.test(before) ||
-                            /[.?!]\s*$/.test(before) ||
-                            /[.?!]\s*\(\s*$/.test(before);
-
-                        return isSentenceStart
-                            ? rep.charAt(0).toUpperCase() + rep.slice(1)
-                            : rep;
-                    });
-
-                    // Register this replacement in the log (if a collector was passed in)
-                    if (replLog && translatedText !== beforeReplace) {
-                        replLog.push([searchWord, replacement]);
-                    }
-                }
-            }
-            //console.debug("After replacement 789:", translatedText);
-        }
-        else {
-            if (locale == 'nl' || locale == 'nl-be') {
-                translatedText = translatedText.toLowerCase()
-            }
-        }
+    else if (!isCalendarContext) {
+        text = applyReplaceList(text, replaceVerb, spellCheckIgnore, false, replLog);
     }
-    if (toBoolean(DebugMode)) console.debug("After replacement 830:", translatedText);
-
-    //console.debug("After replacement:", translatedText)
-    //console.debug("replLog:", replLog)
-    // check if a sentence has ": " and check if next letter is uppercase
-    // maybe more locales need to be added here, but for now only Dutch speaking locales have this grammar rule
-    if (locale == "nl" || locale == "nl-be") {
-        pos = translatedText.indexOf(": ");
-        let positionOfFirstBlank = findFirstBlankAfter(translatedText, pos + 2);
-        if (positionOfFirstBlank !== -1) {
-            if (typeof spellCheckIgnore != 'undefined') {
-                lines = spellCheckIgnore.split("\n");
-            }
-            // we need the complete word to check if it is in the ignore list before setting it to lowercase
-            let checkword = translatedText.substr(pos + 2, positionOfFirstBlank - (pos + 2))
-            if (lines.indexOf(checkword) != -1) {
-                foundIgnore = true
-            }
-            else {
-                foundIgnore = false
-            }
-        } else {
-            foundIgnore = false;
-        }
-
-        if (pos != -1) {
-            // if we find the semicolon, then determine next char after the blank, and check if the word after semicolon is not all capitals
-            let allUpper = false;
-            upper = translatedText.substr(pos + 2, 2).toUpperCase();
-            if ((translatedText.substr(pos + 2, 2) == upper) == true) {
-                allUpper = true;
-            }
-            let mychar = translatedText.substr(pos + 2, 1)
-            if (allUpper != true && foundIgnore == false) {
-                translatedText = translatedText.substring(0, pos + 2) + mychar.toLowerCase() + translatedText.substring(pos + 3);
-            }
-        }
+    else if (isDutch) {
+        text = text.toLowerCase();
     }
+    if (isDutch) text = lowerAfterPunctuation(text, spellCheckIgnore);
+    debug("wording", text);
 
-    if (locale == "nl" || locale == "nl-be") {
-        pos = translatedText.indexOf("; ");
-        if (pos != -1) {
-            // if we find the semicolon, then determine next char after the blank
-            let mychar = translatedText.substr(pos + 2, 1)
-            translatedText = translatedText.substring(0, pos + 2) + mychar.toLowerCase() + translatedText.substring(pos + 3);
-        }
-    }
+    // 4. Restore tags, special characters, code and links
+    text = enforceAllCaps(original, text);
+    text = restoreTokens(text, tokens, true);
+    debug("tags restored", text);
 
-    // We need to put back the links present within the original
-    const linkmatches = original.match(linkRegex);
-
-    if (linkmatches != null) {
-        translatedText = translatedText.replace(/\{?linkvar(\d+)\}?/gi, (token, n) => {
-            return linkmatches[parseInt(n, 10) - 1] ?? token;
-        });
-    }
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation before check_start_end", translatedText);
-    // we need to put back the code variables present within the original   
-    const codematches = original.match(codeRegex);
-
-    if (codematches != null) {
-        const matches = Array.from(codematches);
-        translatedText = translatedText.replace(/codevar(\d+)/gi, (whole, num) => {
-            const match = matches[Number(num) - 1];
-            return match !== undefined ? match : whole;
-        });
-    }
-    // check if the returned translation does have the same start/ending as the original
-    let previewNewText = translatedText
-    //result = check_start_end(translatedText, previewNewText, 0, "", original, "", 0);
-    //translatedText = result.translatedText;
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after check_start_end", translatedText);
-    //console.debug("before enforceAllCaps:", translatedText)
-
-    translatedNewText = enforceAllCaps(original, translatedText)
-
-    //console.debug("after enforceAllCaps:", translatedNewText)
-    // we need to put back the special chars like #, \n, \t etc mostly for Deepl
-    translatedNewText = replace_mVar(original, translatedNewText, specialChar)
-
-    // PSS 05-02-2026 modified the replace_special_var to handle all html tags properly
-
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation before specialvar", translatedNewText);
-    translatedNewText = replace_special_var(original, translatedNewText, specialChar)
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after specialvar", translatedNewText);
-    let processedText = translatedNewText;
-    // This function below restores the placeholders for Deepl and Google so also __[mVar_1__]
-    translatedNewText = restorePlaceholders(processedText, placeholderMap);
-
-    //We need to check if the original sentence starts with uppercase and if so, we need to correct the translated sentence to start with uppercase as well, but only if the first word is not in the ignore list
-    let originalUpperCase = isStartsWithUpperCase(original)
-    //console.debug("originalUpperCase:", originalUpperCase)
-    //console.debug("before correct sentence:", translatedNewText)
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation before correctSentence", translatedNewText);
-    translatedNewText = correctSentence(translatedNewText, spellCheckIgnore, originalUpperCase, mycontext);
-    //console.debug("before check hyphen:", translatedNewText)
-    // removing the hyphens is also done in lower_case function, so this needs improvement in future
-    translatedNewText = check_hyphen(translatedNewText, spellCheckIgnore);
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after check_hyphen", traceDash("check_hyphen", translatedNewText));
-
-    //console.debug("after check hyphen:", translatedNewText)
-    result = check_start_end(translatedNewText, translatedNewText, 0, "", original, "", 0, mycontext);
-    translatedNewText = result.translatedText;
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation end:", translatedNewText);
-    //console.debug("postProcessTranslation final:", translatedNewText);
-
-    //console.debug("active:",noChevrons)
-    translatedNewText = stripGuillemets(translatedNewText);
-    //console.debug("after stripGuillemets:", translatedNewText, original, locale)
-    if (locale == 'nl' || locale == 'nl-be') {
-        if (isSingleWord(original)) {
-            translatedNewText = fixCalendarCase(original, translatedNewText);
-        }
-    }
-    return translatedNewText;
+    // 5. Make capitals, hyphens and start/end the same as the original
+    text = correctSentence(text, spellCheckIgnore, isStartsWithUpperCase(original), mycontext);
+    text = check_hyphen(text, spellCheckIgnore);
+    text = check_start_end(text, text, 0, "", original, "", 0, mycontext).translatedText;
+    text = stripGuillemets(text, typeof noChevrons !== "undefined" && toBoolean(noChevrons), original);
+    if (isDutch && isSingleWord(original)) text = fixCalendarCase(original, text);
+    debug("end", text);
+    return text;
 }
-
-function replace_special_var(original, translatedNewText) {
-    //console.log('RAW:', JSON.stringify(translatedNewText));
-    //const specialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|[#?]/g;
-    const mySpecialChar = /<[^>]*>|&#[0-9]+;|&[a-z]+;|\r\n|\r|\n|\t|#|[\u2013\u2014\u2018\u2019\u201C\u201D\u2026]/g;
-    const placeholderMap = {};
-    let index = 1;
-    for (const charmatch of original.matchAll(mySpecialChar)) {
-        placeholderMap[`special_var${index}`] = charmatch[0];
-        index++;
-    }
-
-
-    return translatedNewText.replace(placeholderRegex, (match, id) => {
-        if (toBoolean(DebugMode)) console.debug("Replacing placeholder:", placeholderMap[id] ?? match)
-        return placeholderMap[id] ?? match;
-    });
-}
-
-function replace_mVar(original, translatedNewText, specialChar) {
-    charmatches = [...original.matchAll(specialChar)]; // array van matches
-
-    if (charmatches.length > 0) {
-
-        let myindex = 1; // start bij 1 als jouw placeholders zo nummeren
-        for (const charmatch of charmatches) {
-            // charmatch[0] is de daadwerkelijke match
-            translatedNewText = translatedNewText.replace(
-                `<mVar_${myindex}>`,
-                charmatch[0]
-            );
-            myindex++;
-        }
-    }
-    return translatedNewText;
-}
-
 
 function removeWord(sentence, searchWord) {
     let formal = checkFormal(false);

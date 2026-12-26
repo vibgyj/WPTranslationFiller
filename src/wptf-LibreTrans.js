@@ -1,12 +1,12 @@
 // Librertrans
 // Voorbeeld gebruik:
-async function transLibre(original, destlang, record, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower,  OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss) {
- 
-    
+async function transLibre(original, destlang, record, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss) {
+
+
     let convertedGlossary = convertGlossaryForOllamaMerged(openAiGloss)
-    let originalPreProcessed = await preProcessOriginal(original, replaceVerb, "LibreTrans");
+    let originalPreProcessed = await preProcessOriginal(original, replacePreVerb, "LibreTrans");
     originalPreProcessed = applyGlossaryMap(originalPreProcessed, convertedGlossary)
-    translated = await translateLibre(originalPreProcessed,"en", destlang)
+    translated = await translateLibre(originalPreProcessed, "en", destlang)
     translatedText = translated
     //console.debug("Vertaling:", translated);
     if (translated != null) {
@@ -31,7 +31,7 @@ async function transLibre(original, destlang, record, OpenAIPrompt, replacePreVe
         );
         console.debug("mytranslatedText:", myTranslatedText)
         let current = "untranslated"
-       await processTransl(
+        await processTransl(
             original,
             myTranslatedText,
             destlang,
@@ -49,7 +49,7 @@ async function transLibre(original, destlang, record, OpenAIPrompt, replacePreVe
         //console.debug("We did not get a translation")
         return "NO TRANSLATION"
     }
-    
+
 }
 
 async function translateLibre(text, source = "en", target = "nl") {
@@ -74,7 +74,7 @@ async function translateLibre(text, source = "en", target = "nl") {
         const data = await response.json();
         return data.translatedText;
     } catch (err) {
-         messageBox("error", __("We failed to fetch the translation!</br> Check if your local server is running"));
+        messageBox("error", __("We failed to fetch the translation!</br> Check if your local server is running"));
         console.debug("Translation failed:", err);
         return null;
     }

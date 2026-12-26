@@ -490,9 +490,9 @@ function parseGroq(result) {
                 if (!Array.isArray(normalised.results) || normalised.results.length === 0) return null;
                 const results = normalised.results;
                 for (const r of results) {
-                    if (!("i"  in r) && "id"          in r) r.i  = r.id;
-                    if (!("tr" in r) && "t"            in r) r.tr = r.t;
-                    if (!("tr" in r) && "translation"  in r) r.tr = r.translation;
+                    if (!("i" in r) && "id" in r) r.i = r.id;
+                    if (!("tr" in r) && "t" in r) r.tr = r.t;
+                    if (!("tr" in r) && "translation" in r) r.tr = r.translation;
                 }
                 const badItem = results.find(r => !("i" in r) || !("tr" in r));
                 if (badItem) return null;
@@ -613,8 +613,8 @@ async function translatePageGroq(
     openAiGloss,
     groqBatchSize = 10
 ) {
-   // console.info("[Groq] translatePageGroq version " + GROQ_TRANSLATE_VERSION);
-    
+    // console.info("[Groq] translatePageGroq version " + GROQ_TRANSLATE_VERSION);
+
     setPostTranslationReplace(postTranslationReplace, formal);
     setPreTranslationReplace(preTranslationReplace);
 
@@ -626,7 +626,7 @@ async function translatePageGroq(
     //console.debug("[Groq] Found " + rows.length + " rows to process")
     const batchQueue = [];
     const immediateQueue = [];
-    
+
     /****************************************************
      * SCAN — classify every row
      * Order matters:
@@ -760,8 +760,8 @@ async function translatePageGroq(
         if (item.pluralForms) {
             for (let fi = 0; fi < item.pluralForms.length; fi++) {
                 const form = item.pluralForms[fi];
-                const preprocessed = await preProcessOriginal(form.original, replacePreVerb, "groq");         
-                const finalText = await postProcessTranslation(form.original, form.translation, replaceVerb, preprocessed, "groq", convertToLower, spellCheckIgnore, locale,"", mycontext = "");
+                const preprocessed = await preProcessOriginal(form.original, replacePreVerb, "groq");
+                const finalText = await postProcessTranslation(form.original, form.translation, replaceVerb, preprocessed, "groq", convertToLower, spellCheckIgnore, locale);
                 await processTransl(
                     form.original, finalText, destlang, item.record,
                     item.id, "plural", String(form.line),
@@ -828,21 +828,21 @@ async function translatePageGroq(
     const MAX_BATCH_CHARS = 3500;
 
     const LOCALE_TO_LANGUAGE = {
-        af: "Afrikaans",   ar: "Arabic",      bg: "Bulgarian",
-        bn: "Bengali",     cs: "Czech",        da: "Danish",
-        de: "German",      el: "Greek",        es: "Spanish",
-        et: "Estonian",    fa: "Persian",      fi: "Finnish",
-        fr: "French",      he: "Hebrew",       hi: "Hindi",
-        hr: "Croatian",    hu: "Hungarian",    hy: "Armenian",
-        id: "Indonesian",  it: "Italian",      ja: "Japanese",
-        ka: "Georgian",    ko: "Korean",       lt: "Lithuanian",
-        lv: "Latvian",     mk: "Macedonian",   ms: "Malay",
-        nl: "Dutch",       no: "Norwegian",    pl: "Polish",
-        pt: "Portuguese",  ro: "Romanian",     ru: "Russian",
-        sk: "Slovak",      sl: "Slovenian",    sq: "Albanian",
-        sr: "Serbian",     sv: "Swedish",      th: "Thai",
-        tr: "Turkish",     uk: "Ukrainian",    ur: "Urdu",
-        vi: "Vietnamese",  zh: "Chinese"
+        af: "Afrikaans", ar: "Arabic", bg: "Bulgarian",
+        bn: "Bengali", cs: "Czech", da: "Danish",
+        de: "German", el: "Greek", es: "Spanish",
+        et: "Estonian", fa: "Persian", fi: "Finnish",
+        fr: "French", he: "Hebrew", hi: "Hindi",
+        hr: "Croatian", hu: "Hungarian", hy: "Armenian",
+        id: "Indonesian", it: "Italian", ja: "Japanese",
+        ka: "Georgian", ko: "Korean", lt: "Lithuanian",
+        lv: "Latvian", mk: "Macedonian", ms: "Malay",
+        nl: "Dutch", no: "Norwegian", pl: "Polish",
+        pt: "Portuguese", ro: "Romanian", ru: "Russian",
+        sk: "Slovak", sl: "Slovenian", sq: "Albanian",
+        sr: "Serbian", sv: "Swedish", th: "Thai",
+        tr: "Turkish", uk: "Ukrainian", ur: "Urdu",
+        vi: "Vietnamese", zh: "Chinese"
     };
     const resolvedLanguage = LOCALE_TO_LANGUAGE[destlang] ?? destlang;
 
@@ -998,7 +998,7 @@ async function translatePageGroq(
             }
 
             //console.warn("[Groq] Attempt " + (attempt + 1) + " returned no valid JSON.\n" +
-             //   "--- RAW RESPONSE ---\n" + rawContent + "\n--- END ---");
+            //   "--- RAW RESPONSE ---\n" + rawContent + "\n--- END ---");
 
             if (attempt < maxParseRetries) {
                 messages.push({ role: "assistant", content: rawContent });
@@ -1047,8 +1047,8 @@ async function translatePageGroq(
                 }
 
                 let translation = enforceGlossary(res.tr, item.glossary);
-                
-                const finalText = postProcessTranslation(item.original, translation, replaceVerb,item.original, "groq", convertToLower, spellCheckIgnore, locale);
+
+                const finalText = postProcessTranslation(item.original, translation, replaceVerb, item.original, "groq", convertToLower, spellCheckIgnore, locale);
                 //console.debug("Final translation for id=" + item.id + " line=" + item.line + ":", finalText)
                 await processTransl(
                     item.original, finalText, destlang,
@@ -1063,7 +1063,7 @@ async function translatePageGroq(
         if (!isLastBatch) {
             const interBatchDelay = consecutiveRateLimits >= 2 ? 35000
                 : consecutiveRateLimits === 1 ? 20000
-                : INTER_BATCH_DELAY_MS + Math.random() * 2000;
+                    : INTER_BATCH_DELAY_MS + Math.random() * 2000;
             hideTranslationSpinner();
             await delay(interBatchDelay);
         }
