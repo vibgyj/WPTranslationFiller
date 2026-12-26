@@ -178,5 +178,11 @@
   "Backup failed": "Copia de rezervă a eșuat",
   "{count} models loaded.": "Modele încărcate: {count}.",
   "Note: {old} is no longer available, switched to {new}.": "Notă: {old} nu mai este disponibil, s-a trecut la {new}.",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "Introduceți o cheie API validă pentru {api} și faceți clic pe „Actualizează modelele” pentru a încărca lista actuală de modele."
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "Introduceți o cheie API validă pentru {api} și faceți clic pe „Actualizează modelele” pentru a încărca lista actuală de modele.",
+  "Meta API Key": "Cheie API Meta",
+  "Select a model for Meta:": "Selectați un model pentru Meta:",
+  "Belgium": "Neerlandeză (Belgia)",
+  "Efficient": "Eficient",
+  "Friendly": "Prietenos",
+  "Enter language in format xx-XX": "Introduceți limba în formatul xx-XX"
 }

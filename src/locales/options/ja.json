@@ -178,5 +178,11 @@
   "Backup failed": "バックアップに失敗しました",
   "{count} models loaded.": "{count}件のモデルを読み込みました。",
   "Note: {old} is no longer available, switched to {new}.": "注意：{old}は利用できなくなったため、{new}に切り替えました。",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "有効な{api} APIキーを入力し、「モデルを更新」をクリックして最新のモデルリストを読み込んでください。"
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "有効な{api} APIキーを入力し、「モデルを更新」をクリックして最新のモデルリストを読み込んでください。",
+  "Meta API Key": "Meta APIキー",
+  "Select a model for Meta:": "Metaのモデルを選択：",
+  "Belgium": "オランダ語（ベルギー）",
+  "Efficient": "効率的",
+  "Friendly": "親しみやすい",
+  "Enter language in format xx-XX": "言語をxx-XX形式で入力してください"
 }

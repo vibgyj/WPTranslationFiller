@@ -212,3 +212,4 @@ Version 4.1.17 Bumped the version number to 4.1.17 as the manifest.json was not 
 Version 4.1.18 Fixed the tone setting, "Formal" was not recognised by the translators. Open the options page once to convert the stored value
 Version 4.1.18 Gemini now uses the tone selected in the options, it was always informal
 Version 4.1.18 Added the last missing texts of the options page to all language files, placeholders are now translated as well
+Version 4.1.19 Options files updatet to include all missing texts, this way it can be translated into other languages

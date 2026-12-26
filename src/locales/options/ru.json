@@ -178,5 +178,11 @@
   "Backup failed": "Не удалось создать резервную копию",
   "{count} models loaded.": "Загружено моделей: {count}.",
   "Note: {old} is no longer available, switched to {new}.": "Примечание: {old} больше недоступна, выбрана {new}.",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "Введите действительный API-ключ для {api} и нажмите «Обновить модели», чтобы загрузить актуальный список моделей."
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "Введите действительный API-ключ для {api} и нажмите «Обновить модели», чтобы загрузить актуальный список моделей.",
+  "Meta API Key": "Meta API-ключ",
+  "Select a model for Meta:": "Выберите модель для Meta:",
+  "Belgium": "Нидерландский (Бельгия)",
+  "Efficient": "Эффективный",
+  "Friendly": "Дружелюбный",
+  "Enter language in format xx-XX": "Введите язык в формате xx-XX"
 }

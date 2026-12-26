@@ -178,5 +178,11 @@
   "Backup failed": "A biztonsági mentés nem sikerült",
   "{count} models loaded.": "{count} modell betöltve.",
   "Note: {old} is no longer available, switched to {new}.": "Megjegyzés: {old} már nem érhető el, az új modell: {new}.",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "Adjon meg egy érvényes API-kulcsot ({api}), majd kattintson a „Modellek frissítése” gombra az aktuális modellista betöltéséhez."
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "Adjon meg egy érvényes API-kulcsot ({api}), majd kattintson a „Modellek frissítése” gombra az aktuális modellista betöltéséhez.",
+  "Meta API Key": "Meta API-kulcs",
+  "Select a model for Meta:": "Válasszon modellt a Metához:",
+  "Belgium": "Holland (Belgium)",
+  "Efficient": "Hatékony",
+  "Friendly": "Barátságos",
+  "Enter language in format xx-XX": "Adja meg a nyelvet xx-XX formátumban"
 }

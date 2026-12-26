@@ -178,5 +178,11 @@
   "Backup failed": "Échec de la sauvegarde",
   "{count} models loaded.": "{count} modèles chargés.",
   "Note: {old} is no longer available, switched to {new}.": "Remarque : {old} n'est plus disponible, remplacé par {new}.",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "Saisissez une clé API valide pour {api} et cliquez sur « Actualiser les modèles » pour charger la liste des modèles à jour."
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "Saisissez une clé API valide pour {api} et cliquez sur « Actualiser les modèles » pour charger la liste des modèles à jour.",
+  "Meta API Key": "Clé API Meta",
+  "Select a model for Meta:": "Sélectionnez un modèle pour Meta :",
+  "Belgium": "Néerlandais (Belgique)",
+  "Efficient": "Efficace",
+  "Friendly": "Amical",
+  "Enter language in format xx-XX": "Saisissez la langue au format xx-XX"
 }

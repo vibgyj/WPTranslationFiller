@@ -178,5 +178,11 @@
   "Backup failed": "Säkerhetskopieringen misslyckades",
   "{count} models loaded.": "{count} modeller har laddats.",
   "Note: {old} is no longer available, switched to {new}.": "Obs! {old} är inte längre tillgänglig, bytte till {new}.",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "Ange en giltig API-nyckel för {api} och klicka på ”Uppdatera modeller” för att ladda den aktuella modellistan."
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "Ange en giltig API-nyckel för {api} och klicka på ”Uppdatera modeller” för att ladda den aktuella modellistan.",
+  "Meta API Key": "Meta API-nyckel",
+  "Select a model for Meta:": "Välj en modell för Meta:",
+  "Belgium": "Nederländska (Belgien)",
+  "Efficient": "Effektiv",
+  "Friendly": "Vänlig",
+  "Enter language in format xx-XX": "Ange språket i formatet xx-XX"
 }

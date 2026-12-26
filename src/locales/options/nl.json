@@ -179,6 +179,11 @@
     "Backup failed": "Back-up mislukt",
     "{count} models loaded.": "{count} modellen geladen.",
     "Note: {old} is no longer available, switched to {new}.": "Let op: {old} is niet meer beschikbaar, overgeschakeld naar {new}.",
-    "Enter a valid {api} API key and click Refresh to load the live model list.": "Vul een geldige API-sleutel voor {api} in en klik op \"Modellen vernieuwen\" om de actuele modellenlijst te laden."
+    "Enter a valid {api} API key and click Refresh to load the live model list.": "Vul een geldige API-sleutel voor {api} in en klik op \"Modellen vernieuwen\" om de actuele modellenlijst te laden.",
+  "Meta API Key": "Meta API-sleutel",
+  "Select a model for Meta:": "Selecteer een model voor Meta:",
+  "Efficient": "Efficiënt",
+  "Friendly": "Vriendelijk",
+  "Enter language in format xx-XX": "Voer de taal in als xx-XX"
 }
 

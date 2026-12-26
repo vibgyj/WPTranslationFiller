@@ -178,5 +178,11 @@
   "Backup failed": "ব্যাকআপ করা যায়নি",
   "{count} models loaded.": "{count}টি মডেল লোড হয়েছে।",
   "Note: {old} is no longer available, switched to {new}.": "দ্রষ্টব্য: {old} আর উপলব্ধ নেই, {new}-এ পরিবর্তন করা হয়েছে।",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "{api}-এর একটি বৈধ API কী লিখুন এবং বর্তমান মডেল তালিকা লোড করতে \"মডেল রিফ্রেশ করুন\"-এ ক্লিক করুন।"
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "{api}-এর একটি বৈধ API কী লিখুন এবং বর্তমান মডেল তালিকা লোড করতে \"মডেল রিফ্রেশ করুন\"-এ ক্লিক করুন।",
+  "Meta API Key": "Meta API কী",
+  "Select a model for Meta:": "Meta-এর জন্য একটি মডেল নির্বাচন করুন:",
+  "Belgium": "ডাচ (বেলজিয়াম)",
+  "Efficient": "কার্যকর",
+  "Friendly": "বন্ধুত্বপূর্ণ",
+  "Enter language in format xx-XX": "xx-XX ফরম্যাটে ভাষা লিখুন"
 }

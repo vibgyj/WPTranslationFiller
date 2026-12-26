@@ -198,5 +198,10 @@
   "Change this when you get to many rate errors<br>Batch is amount of lines to use": "Wijzig dit als je te veel rate-fouten krijgt<br>Batch is het aantal te gebruiken regels",
   "Size of Batches": "Grootte van batches",
   "Export verbs": "Werkwoorden exporteren",
-  "Remove chevrons": "Punthaken verwijderen"
+  "Remove chevrons": "Punthaken verwijderen",
+  "Meta API Key": "Meta API-sleutel",
+  "Select a model for Meta:": "Selecteer een model voor Meta:",
+  "Efficient": "Efficiënt",
+  "Friendly": "Vriendelijk",
+  "Enter language in format xx-XX": "Voer de taal in als xx-XX"
 }

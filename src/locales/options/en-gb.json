@@ -178,5 +178,11 @@
   "Backup failed": "Backup failed",
   "{count} models loaded.": "{count} models loaded.",
   "Note: {old} is no longer available, switched to {new}.": "Note: {old} is no longer available, switched to {new}.",
-  "Enter a valid {api} API key and click Refresh to load the live model list.": "Enter a valid {api} API key and click Refresh to load the live model list."
+  "Enter a valid {api} API key and click Refresh to load the live model list.": "Enter a valid {api} API key and click Refresh to load the live model list.",
+  "Meta API Key": "Meta API Key",
+  "Select a model for Meta:": "Select a model for Meta:",
+  "Belgium": "Dutch (Belgium)",
+  "Efficient": "Efficient",
+  "Friendly": "Friendly",
+  "Enter language in format xx-XX": "Enter language in format xx-XX"
 }
