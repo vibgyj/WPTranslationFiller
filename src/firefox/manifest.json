@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WordPress Translation Filler Extended",
-  "version": "3.4.98",
+  "version": "4.1.17",
   "description": "Automatically populate translations by using a selectable API",
   "content_security_policy": {
     "extension_pages": "script-src 'self' ; object-src 'self'"
@@ -79,15 +79,19 @@
     "tabs",
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess",
-    "declarativeNetRequestFeedback"
+    "declarativeNetRequestFeedback",
+    "downloads"
   ],
   "host_permissions": [
     "*://generativelanguage.googleapis.com/*",
     "*://api-b2b.backenster.com/*",
     "*://agw.golinguist.com/*",
+    "*://api.cerebras.ai/*",
     "*://api-free.deepl.com/*",
     "*://api.deepl.com/*",
     "*://api.deepseek.com/*",
+    "*://api.wordpress.org/*",
+    "*://profiles.wordpress.org/*",
     "*://translation.googleapis.com/*",
     "*://translate.wordpress.org/*",
     "*://api.languagetool.org/*",
@@ -98,7 +102,9 @@
     "*://127.0.0.1/*",
     "*://api.openai.com/*",
     "*://api.anthropic.com/*",
-    "*://cors-anywhere.herokuapp.com/*"
+    "*://cors-anywhere.herokuapp.com/*",
+    "*://ws-jfu0174yr92bwsnt.ap-southeast-1.maas.aliyuncs.com/*",
+    "*://dashscope-intl.aliyuncs.com/*"
   ],
   "optional_host_permissions": [
     "*://translate.wordpress.org/*",
@@ -122,6 +128,7 @@
         "wptf-database.js",
         "wptf-inject.js",
         "wptf-deeplGloss.js",
+        "wptf-groqTrans.js",
         "wptf-mark_glossary.js",
         "wptf-spellcheck.js",
         "wptf-purify.min.js",
@@ -131,7 +138,10 @@
         "jsstore.worker.js",
         "wptf-commonTranslate.js",
         "wptf-ClaudeTrans.js",
+        "wptf-KimiTrans.js",
+        "wptf-koboldcppTrans.js",
         "wptf-openAITrans.js",
+        "wptf-openRouter.js",
         "wptf-deeplTrans.js",
         "wptf-DeepSeekTrans.js",
         "wptf-LibreTrans.js",
@@ -139,10 +149,18 @@
         "wptf-googleTrans.js",
         "wptf-microsoftTrans.js",
         "jsdiff.js",
+        "wptf-checkGlossary.js",
         "wptf-importfile.js",
         "wptf-database-maintenance.js",
         "wptf-populatewithTM.js",
+        "wptf-review.js",
         "wptf-testRunner.js",
+        "wptf_Fetch_themes.js",
+        "wptf-translatePageGroq.js",
+        "wptf-translatePageKimi.js",
+        "wptf-translatePageClaude.js",
+        "wptf-translatePageOpenAI.js",
+        "wptf-translatePageOpenRouter.js",
         "contentScript.js"
       ],
       "css": [ "wptf-style.css" ]

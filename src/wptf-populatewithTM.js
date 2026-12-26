@@ -100,6 +100,7 @@ async function populateWithTM(
     // event.preventDefault();
     //console.debug("Starting Translation Memory process...");
     //console.debug("TMtreshold:",TMtreshold)
+    
     setPostTranslationReplace(postTranslationReplace);
     setPreTranslationReplace(preTranslationReplace);
     const myrecCount = document.querySelectorAll("tr.preview").length;
@@ -186,6 +187,7 @@ async function populateWithTM(
 async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, preTranslationReplace, convertToLower, formal, spellCheckIgnore, TMtreshold, transsel, GlotPressBulkButton, FetchLiDelay, interCept) {
     await sleep(500); // wait a bit for populating the table
     //console.debug("Threshold:",TMtreshold)
+    //console.debug("formal:", formal)
     var copyClip = false
     if (toBoolean(autoCopyClipBoard)) {
         copyClip = false;
@@ -208,26 +210,22 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
     var prevstate
     var textFound
     var debug = false
-    const template = `
-    <div class="indeterminate-progress-bar">
-        <div class="indeterminate-progress-bar__progress"></div>
-    </div>
-    `;
+   
     progressbar = document.querySelector(".indeterminate-progress-bar");
     inprogressbar = document.querySelector(".indeterminate-progress-bar__progress")
     //console.debug("processTM")
     if (progressbar == null) {
-        myheader.insertAdjacentHTML('beforebegin', template);
-        // progressbar = document.querySelector(".indeterminate-progress-bar");
-        //progressbar.style.display = 'block;';
+         progressbar = createProgressBar();
+         myheader.after(progressbar);
+          progressbar.style.display = 'block';
     }
     else {
         // we need to remove the style of inprogress to see the animation again
         inprogressbar.style = ""
         progressbar.style.display = 'block';
     }
-    setPostTranslationReplace(postTranslationReplace,formal);
-     //console.debug()
+    setPostTranslationReplace(postTranslationReplace,toBoolean(formal));
+    //console.debug("postTranslationReplace:", replaceVerb)
      //setPreTranslationReplace(preTranslationReplace);
     for (let i = 0; i < myrecCount; i++) {
         const previewRow = previewRows[i];
@@ -294,7 +292,8 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
                     let translatedText = original;
                     textareaElem = editor.querySelector("textarea.foreign-text");
                     textareaElem.innerText = translatedText;
-                    textareaElem.innerHTML = translatedText;
+                    //textareaElem.innerHTML = translatedText;
+                    textareaElem.TextContent = translatedText
                     textareaElem.value = translatedText;
                     let previewName = preview.querySelector("td.translation");
                     if (previewName != null) {
@@ -327,12 +326,14 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
                     }
                     translated = true
                     foundTM++
-                   // await mark_as_translated(rowId, current, translated, preview)
+                    // await mark_as_translated(rowId, current, translated, preview)
+                    translatedText = replaceVerbInTranslation(original, translatedText, replaceVerb, debug = false, formal)
+                    console.debug("translatedText:", translatedText)
                     let mytranslatedText = await  postProcessTranslation(original, translatedText, replaceVerb, translatedText, "populateWithTM", convertToLower, spellCheckIgnore, locale);
-                    console.debug("mytranslatedText:", mytranslatedText)
+                    //console.debug("mytranslatedText:", mytranslatedText)
                     await processTransl(original, mytranslatedText, locale, record, rowId, transtype, plural_line, locale, false, current)
                     result = await validateEntry(destlang, textareaElem, false, false, rowId, locale, record, false, DefGlossary);
-                    await mark_preview(preview, result.toolTip, textareaElem.textContent, rowId, false)
+                    await mark_preview(preview, result.toolTip, textareaElem.textContent, rowId, false, 0)
                     await mark_as_translated(rowId, current, translated, preview)
 
                 }
@@ -395,8 +396,9 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
                                     status.value = "transFill";
                                     current.innerText = 'transFill'
                                     record = document.querySelector(`#editor-${rowId}`);
+                                    //console.debug("line 396:",replaceVerb)
                                     let mytranslatedText = await  postProcessTranslation(original, textFound, replaceVerb, textFound, "populateWithTM", convertToLower, spellCheckIgnore, locale);
-                                   // console.debug("mytranslatedText:", mytranslatedText)
+                                    //console.debug("mytranslatedText:", mytranslatedText)
                                     await processTransl(original, mytranslatedText, locale, record, rowId, transtype, plural_line, locale, false, current)
 
                                 }
@@ -419,6 +421,7 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
                             else {
                                 //console.debug("we have switched TM:")
                                 foundTM++
+                                setPostTranslationReplace(postTranslationReplace,toBoolean(formal));
                                 const cleanTranslation = suggestionResult.querySelector(".translation-suggestion__translation")?.textContent.trim();
                                 const rawTranslation = suggestionResult.querySelector(".translation-suggestion__translation-raw")?.textContent.trim();
                                 let select = document.querySelector(`#editor-${rowId} div.editor-panel__right div.panel-content .meta`);
@@ -426,11 +429,11 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
                                 status.innerText = "transFill";
                                 status.value = "transFill";
                                 if (convertToLower == true) {
-                                    textFound = convert_lower(rawTranslation, spellCheckIgnore)
-                                    textFound = check_hyphen(textFound, spellCheckIgnore);
+                                   textFound = convert_lower(rawTranslation, spellCheckIgnore)
+                                   textFound = check_hyphen(textFound, spellCheckIgnore);
                                 }
                                 else {
-                                    textFound = check_hyphen(rawTranslation, spellCheckIgnore);
+                                   textFound = check_hyphen(rawTranslation, spellCheckIgnore);
                                 }
                                 editor = document.querySelector(`#editor-${rowId}`)
 
@@ -449,11 +452,27 @@ async function processTM(myrecCount, destlang, TMwait, postTranslationReplace, p
                                
                                 translated = true
                                 record = document.querySelector(`#editor-${rowId}`);
-                                let mytranslatedText = await  postProcessTranslation(original, textFound, replaceVerb, translatedText, "populateWithTM", convertToLower, spellCheckIgnore, locale);
-                                //console.debug("mytranslatedText:", mytranslatedText)
+                                setPostTranslationReplace(postTranslationReplace,toBoolean(formal));
+                               // console.debug("textFound:", textFound) 
+                                // We need to replace non formal with formal verbs if populating formal with local records
+                                if (formal) {
+                                    var MytextFound = await replaceVerbInTranslation(original, textFound, replaceVerb, debug = false, formal)
+                                    //console.debug("translatedText1:", MytextFound)
+                                }
+                                else {
+                                    var MytextFound = textFound
+                                   // console.debug("Not formal")
+                                }
+                                //console.debug("line 463:", replaceVerb) 
+                                let mytranslatedText = await  postProcessTranslation(original, MytextFound, replaceVerb, translatedText, "populateWithTM", convertToLower, spellCheckIgnore, locale);
+                                
                                 await processTransl(original, mytranslatedText, locale, record, rowId, transtype, plural_line, locale, false, current)
+                               
+                               // console.debug("mytranslatedText:", mytranslatedText)
                                 await mark_as_translated(rowId, current, translated, preview)
-                                result = await validateEntry(destlang, textareaElem, "", "", rowId, locale, editor, false);
+                                
+                                result = await validateEntry(destlang, textareaElem, false, false, rowId, locale, record, false, DefGlossary);
+                                //console.debug("result:", result)
                                 updateStyle(textareaElem, result, newurl, showHistory, false, false, rowId, editor, false, false, textFound, [], "transFill", "old", false)
 
                             }

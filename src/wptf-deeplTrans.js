@@ -7,14 +7,15 @@ async function translateText(
     original, destlang, record, apikeyDeepl, originalPreProcessed, row,
     transtype, plural_line, formal, locale, convertToLower,
     DeeplFree, spellCheckIgnore, deeplGlossary, is_entry,
-    deepLcurrent, DeepLWait = 0
+    deepLcurrent, DeepLWait = 0, mycontext = ""
 ) {
     destlang = destlang.toUpperCase();
-
+    //console.debug("formal:",formal)
+    //console.debug("Preprocessed original for DeepL:", originalPreProcessed);
     const formal_value = formal ? "prefer_more" : "prefer_less";
-    const mycontext = formal
-        ? "This text is a legal message"
-        : "This text is a casual conversation with a friend.";
+    //console.debug("mycontext:", mycontext)
+    //    ? "This text is a legal message"
+    //    : "This text is a casual conversation with a friend.";
 
     const myformat = destlang === "RO" ? "0" : "1";
      let isFree = DeeplFree === true || DeeplFree === "true"; // handle boolean or string
@@ -30,7 +31,8 @@ async function translateText(
         tag_handling: "xml",
         ignore_tags: "x",
         split_sentences: "nonewlines",
-        outline_detection: "0"
+        outline_detection: "0",
+        model_type: "quality_optimized"
     };
 
     if (mycontext) requestBody.context = [mycontext];
@@ -54,22 +56,24 @@ async function translateText(
 
                 // Success
                 if (translated && Array.isArray(translated.translations)) {
+                    //console.debug("Processed data:", translated.translations); 
                     processData(
                         translated, original, record, row, originalPreProcessed,
                         replaceVerb, spellCheckIgnore, transtype, plural_line,
                         locale, convertToLower, deepLcurrent, destlang
                     ).then(processedData => {
-                        //console.debug("Processed data:", processedData); 
+                        
                         resolve(processedData === "OK" ? "OK" : processedData);
                     }).catch(err => {
-                        console.error("Error in processData:", err);
+                        //console.error("Error in processData:", err);
                         resolve(`Processing error: ${err.message}`);
                     });
                     return;
                 }
 
                 // Handle 429 (rate limit) with retry/backoff
-                if (translated && translated.error && translated.error.includes("429")) {
+                //console.debug("error:", translated.error, translated.error.includes("404"))
+                if (translated && translated.error && translated.error.includes("429" && !translated.error.includes("404"))) {
                     attempt++;
                     if (attempt <= maxRetries) {
                         console.warn(`DeepL 429 rate limit - retry ${attempt}/${maxRetries} in ${delay}ms`);
@@ -100,7 +104,7 @@ async function translateText(
                         case error.startsWith("HTTP 404:"):
                             errorstate = "Page not found<br>Please check your DeepL glossary or load a new glossary";
                             messageBox("warning", errorstate);
-                            break;
+                            return;
                         case error.startsWith("HTTP 456:"):
                             errorstate = "456 Quota exceeded.<br>The character limit has been reached";
                             messageBox("warning", "You have exceeded your quota! Please wait or purchase a new licence");
@@ -128,12 +132,15 @@ async function translateText(
 }
 
 
-async function deepLTranslate(original, language, record, apikeyDeepl, preverbs, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry, DeepLWait) {
+async function deepLTranslate(original, language, record, apikeyDeepl, preverbs, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry, DeepLWait, mycontext) {
     var originalPreProcessed = await preProcessOriginal(original, preverbs, "deepl");
     if (toBoolean(DebugMode)) console.debug("DeepL Pre-processed Original:", originalPreProcessed)
     //console.debug("deeplGlossary:",deeplGlossary)
     language = language.toUpperCase();
-   
+    //console.debug("mycontext:", mycontext)
+    if (mycontext == "") {
+        mycontext = 'This is an instruction'
+    }
     // PSS 09-07-2021 additional fix for issue #102 plural not updated
     var deepLcurrent = document.querySelector(`#editor-${row} span.panel-header__bubble`);
     prevstate = 'untranslated';
@@ -145,7 +152,7 @@ async function deepLTranslate(original, language, record, apikeyDeepl, preverbs,
     }
     try {
         //console.debug("before translateText:",DeeplFree)
-        await translateText(original, language, record, apikeyDeepl, originalPreProcessed, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry,deepLcurrent,DeepLWait)
+        await translateText(original, language, record, apikeyDeepl, originalPreProcessed, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry,deepLcurrent,DeepLWait, mycontext)
     }
     catch (error) {
         // 08-09-2022 PSS improved response when no reaction comes from DeepL issue #243
@@ -208,7 +215,7 @@ async function processData(data, original, record, row, originalPreProcessed, re
 
             //console.debug("translated in DeepL:", translatedText);
 
-            await processTransl(
+           await processTransl(
                 original,
                 translatedText,
                 language,
@@ -219,7 +226,7 @@ async function processData(data, original, record, row, originalPreProcessed, re
                 locale,
                 convertToLower,
                 deepLcurrent
-            );
+           );
         }
 
         return "OK";

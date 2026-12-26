@@ -11,8 +11,9 @@ var trntype = "";
 async function googleTranslate(original, destlang, e, apiKey, preverbs, rowId, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry) {
 
     // pre-process before sending to Google
-    let originalPreProcessed = await preProcessOriginal(original, replacePreVerb, "google");
-
+    
+    let originalPreProcessed = await preProcessOriginal(original, preverbs, "google");
+    
     let convertedGlossary = GLOBAL_GLOSSARY;
     
     return new Promise((resolve, reject) => {
@@ -41,21 +42,13 @@ async function googleTranslate(original, destlang, e, apiKey, preverbs, rowId, t
                     let myTranslatedText = translatedText;
 
                     if (convertedGlossary) {
-                        console.debug("Applying glossary to:", translatedText);
+                        //console.debug("Applying glossary to:", translatedText);
                         myTranslatedText = applyOpenAiGlossary(translatedText, convertedGlossary);
-                        console.debug("After glossary:", myTranslatedText); 
+                        //console.debug("After glossary:", myTranslatedText); 
                         
                     }
-                    myTranslatedText = postProcessTranslation(
-                        original,
-                        myTranslatedText,
-                        replaceVerb,
-                        originalPreProcessed,
-                        "google",
-                        convertToLower,
-                        spellCheckIgnore,
-                        locale
-                    );
+                                    
+                    myTranslatedText = postProcessTranslation(original,myTranslatedText,replaceVerb,originalPreProcessed,"google",convertToLower,spellCheckIgnore,locale);
 
                     processTransl(
                         original,
@@ -70,7 +63,7 @@ async function googleTranslate(original, destlang, e, apiKey, preverbs, rowId, t
                         "untranslated"
                     );
 
-                    console.debug("Final translated text:", myTranslatedText);
+                    //console.debug("Final translated text:", myTranslatedText);
 
                     resolve("OK");
 

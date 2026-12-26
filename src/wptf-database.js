@@ -1,4 +1,494 @@
 res = initStoragePersistence();
+// Store the imported glossary in a separate DB
+
+async function importDefaultGlossaryRecords(dbName, records) {
+
+    if (!dbName) {
+        throw new Error("No glossary database name supplied");
+    }
+
+    if (!Array.isArray(records)) {
+        throw new Error("Glossary records must be an array");
+    }
+
+    return new Promise(function (resolve, reject) {
+
+        const request = indexedDB.open(dbName);
+
+        request.onerror = function (event) {
+            reject(event.target.error);
+        };
+
+        request.onsuccess = function (event) {
+
+            const db = event.target.result;
+
+            try {
+
+                const transaction = db.transaction(
+                    "glossary",
+                    "readwrite"
+                );
+
+                const store = transaction.objectStore("glossary");
+                const index = store.index("type_locale_original");
+
+                const scopeType =
+                    (records[0] && records[0].type) || "default";
+
+                const scopeLocale =
+                    (records[0] && records[0].locale) || "NL";
+
+                let added = 0;
+                let deleted = 0;
+                let skipped = 0;
+
+                // ---------------------------------------------------------
+                // Step 1:
+                // Delete the existing WPGlossary rows for this
+                // type + locale.
+                // ---------------------------------------------------------
+
+                const range = IDBKeyRange.bound(
+                    [scopeType, scopeLocale],
+                    [scopeType, scopeLocale, "\uffff"]
+                );
+
+                const cursorRequest = index.openCursor(range);
+
+                cursorRequest.onsuccess = function (cursorEvent) {
+
+                    const cursor = cursorEvent.target.result;
+
+                    if (cursor) {
+
+                        cursor.delete();
+                        deleted++;
+
+                        cursor.continue();
+                        return;
+                    }
+
+                    // -----------------------------------------------------
+                    // Step 2:
+                    // Add the fresh WPGlossary rows.
+                    // -----------------------------------------------------
+
+                    records.forEach(function (record) {
+
+                        if (
+                            !record ||
+                            typeof record.original === "undefined" ||
+                            typeof record.translation === "undefined"
+                        ) {
+                            skipped++;
+                            return;
+                        }
+
+                        store.add({
+                            type: record.type || scopeType,
+                            locale: record.locale || scopeLocale,
+                            original: record.original,
+                            translation: record.translation
+                        });
+
+                        added++;
+                    });
+                };
+
+                cursorRequest.onerror = function () {
+
+                    console.error(
+                        "Error clearing glossary rows:",
+                        cursorRequest.error
+                    );
+                };
+
+                // ---------------------------------------------------------
+                // Step 3:
+                // WPGlossary transaction completed.
+                // ---------------------------------------------------------
+
+                transaction.oncomplete = async function () {
+
+                    db.close();
+
+                    /*
+                     * Only the DEFAULT glossary is copied to DeeplGloss.
+                     *
+                     * Formal is deliberately NOT synchronized.
+                     */
+                    if (scopeType !== "default") {
+
+                        resolve({
+                            added: added,
+                            deleted: deleted,
+                            skipped: skipped,
+                            deeplAdded: 0,
+                            deeplUpdated: 0,
+                            deeplSkipped: 0
+                        });
+
+                        return;
+                    }
+
+                    try {
+
+                        const deeplResult =
+                            await syncGlossaryToDeeplGloss(records);
+
+                        resolve({
+                            added: added,
+                            deleted: deleted,
+                            skipped: skipped,
+                            deeplAdded: deeplResult.added,
+                            deeplUpdated: deeplResult.updated,
+                            deeplSkipped: deeplResult.skipped
+                        });
+
+                    }
+                    catch (error) {
+
+                        reject(error);
+                    }
+                };
+
+                transaction.onerror = function (event) {
+
+                    db.close();
+                    reject(event.target.error);
+                };
+
+                transaction.onabort = function (event) {
+
+                    db.close();
+
+                    reject(
+                        event.target.error ||
+                        new Error("Glossary transaction aborted")
+                    );
+                };
+
+            }
+            catch (error) {
+
+                db.close();
+                reject(error);
+            }
+        };
+    });
+}
+
+async function syncGlossaryToDeeplGloss(records) {
+
+    if (!Array.isArray(records)) {
+        throw new Error("Glossary records must be an array");
+    }
+
+    const dbDeepL = await openDeepLDatabase();
+
+    return new Promise(function (resolve, reject) {
+
+        let transaction;
+
+        try {
+
+            transaction = dbDeepL.transaction(
+                "glossary",
+                "readwrite"
+            );
+
+            const store = transaction.objectStore("glossary");
+            const index = store.index("locale_original");
+
+            let added = 0;
+            let updated = 0;
+            let skipped = 0;
+
+            /*
+             * Process each imported Default glossary record.
+             *
+             * We search using the existing locale_original index.
+             */
+            function processRecord(position) {
+
+                if (position >= records.length) {
+                    return;
+                }
+
+                const record = records[position];
+
+                if (
+                    !record ||
+                    typeof record.original === "undefined" ||
+                    typeof record.translation === "undefined"
+                ) {
+
+                    skipped++;
+                    processRecord(position + 1);
+                    return;
+                }
+
+                const locale =
+                    String(record.locale || "en").toUpperCase();
+
+                const original =
+                    record.original;
+
+                const translation =
+                    record.translation;
+
+                const keyRange = IDBKeyRange.only([
+                    locale,
+                    original
+                ]);
+
+                const request = index.get(keyRange);
+
+                request.onsuccess = function (event) {
+
+                    const existingRecord = event.target.result;
+
+                    if (existingRecord) {
+
+                        /*
+                         * Existing record:
+                         * keep the existing id and overwrite only
+                         * the values supplied by the glossary.
+                         */
+                        existingRecord.locale = locale;
+                        existingRecord.original = original;
+                        existingRecord.translation = translation;
+
+                        store.put(existingRecord);
+
+                        updated++;
+
+                    }
+                    else {
+
+                        /*
+                         * New record.
+                         * No id is supplied, so the existing
+                         * auto-increment mechanism creates it.
+                         */
+                        store.add({
+                            locale: locale,
+                            original: original,
+                            translation: translation
+                        });
+
+                        added++;
+                    }
+
+                    processRecord(position + 1);
+                };
+
+                request.onerror = function () {
+
+                    reject(request.error);
+                };
+            }
+
+            processRecord(0);
+
+            transaction.oncomplete = function () {
+
+                dbDeepL.close();
+
+                resolve({
+                    added: added,
+                    updated: updated,
+                    skipped: skipped
+                });
+            };
+
+            transaction.onerror = function (event) {
+
+                dbDeepL.close();
+                reject(event.target.error);
+            };
+
+            transaction.onabort = function (event) {
+
+                dbDeepL.close();
+
+                reject(
+                    event.target.error ||
+                    new Error("DeeplGloss transaction aborted")
+                );
+            };
+
+        }
+        catch (error) {
+
+            try {
+                dbDeepL.close();
+            }
+            catch (e) {
+                // Ignore close errors
+            }
+
+            reject(error);
+        }
+    });
+}
+async function testGlossaryRead() {
+
+    try {
+
+        const records = await getGlossaryRecords(
+            dbGloss,
+            "default",
+            "NL"
+        );
+
+        console.log("Default glossary:", records);
+
+        const formalRecords = await getGlossaryRecords(
+            dbGloss,
+            "Formal",
+            "NL"
+        );
+
+        console.log("Formal glossary:", formalRecords);
+
+        return {
+            default: records,
+            formal: formalRecords
+        };
+
+    } catch (error) {
+
+        console.error("Fout bij lezen glossary:", error);
+        throw error;
+    }
+}
+async function getGlossaryRecords(dbGloss, type, locale) {
+    return await new Promise((resolve, reject) => {
+
+        const request = indexedDB.open(dbGloss, 1);
+
+        request.onerror = function (event) {
+            reject(event.target.error);
+        };
+
+        request.onsuccess = function (event) {
+            const db = event.target.result;
+
+            const transaction = db.transaction("glossary", "readonly");
+            const store = transaction.objectStore("glossary");
+            const index = store.index("type_locale_original");
+
+            const range = IDBKeyRange.bound(
+                [type, locale, ""],
+                [type, locale, "\uffff"]
+            );
+
+            const getRequest = index.getAll(range);
+
+            getRequest.onsuccess = function () {
+                resolve(getRequest.result);
+            };
+
+            getRequest.onerror = function (event) {
+                reject(event.target.error);
+            };
+
+            transaction.oncomplete = function () {
+                db.close();
+            };
+        };
+    });
+}
+
+async function addGlossaryRecord(dbGloss, type, locale, original, translation) {
+    return await new Promise((resolve, reject) => {
+
+        const request = indexedDB.open(dbGloss, 1);
+
+        request.onerror = function (event) {
+            reject(event.target.error);
+        };
+
+        request.onsuccess = function (event) {
+            const db = event.target.result;
+
+            const transaction = db.transaction("glossary", "readwrite");
+            const store = transaction.objectStore("glossary");
+
+            const record = {
+                type: type,
+                locale: locale,
+                original: original,
+                translation: translation
+            };
+
+            const addRequest = store.add(record);
+
+            addRequest.onsuccess = function (event) {
+                resolve(event.target.result);
+            };
+
+            addRequest.onerror = function (event) {
+                reject(event.target.error);
+            };
+
+            transaction.oncomplete = function () {
+                db.close();
+            };
+        };
+    });
+}
+async function testMyGlossDB() {
+    try {
+        const dbGloss = await myGlossDB("WPGlossary");
+
+        console.log("WPGlossary geopend:", dbGloss.name);
+        console.log("Versie:", dbGloss.version);
+        console.log(
+            "Object stores:",
+            Array.from(dbGloss.objectStoreNames)
+        );
+
+        dbGloss.close();
+
+    } catch (error) {
+        console.error("Fout bij openen WPGlossary:", error);
+    }
+}
+async function myGlossDB(dbGloss) {
+    return await new Promise((resolve, reject) => {
+
+        const request = indexedDB.open(dbGloss, 1);
+
+        request.onerror = function (event) {
+            reject(event.target.error);
+        };
+
+        request.onsuccess = function (event) {
+            request.result.close();
+            resolve(dbGloss);
+        };
+
+        request.onupgradeneeded = function (event) {
+            const db = event.target.result;
+
+            if (!db.objectStoreNames.contains("glossary")) {
+                const store = db.createObjectStore("glossary", {
+                    keyPath: "id",
+                    autoIncrement: true
+                });
+
+                store.createIndex(
+                    "type_locale_original",
+                    ["type", "locale", "original"],
+                    { unique: false }
+                );
+            }
+        };
+    });
+}
 
 async function openDB(db) {
    // console.debug("NewDB open started");
@@ -64,80 +554,120 @@ function setSearchLocale(locale) {
 }
 
 async function openDeeplModal(DeepLdb) {
-    // we need to set the text of the button here, otherwise the translation is not found
-    let saveText = __("SaveRec")
-    var deleteText = __("Delete")
-    var deletedText = __("Deleted")
-    var message = __("Translation updated successfully!")
-    var title = __("Manage glossary")
-    var DeepLClose = __("Close")
-    var ImpCSV = __("Import CSV")
-    var ExpCSV = __("Export CSV")
-    var AddEntry = __("Add Entry")
-    var mySearch = __("Search")
-    var searchLoc = __("Enter Locale")
-    var searchOrig = __("Enter Original")
-    var locHead = __("Locale Header")
-    var origHead = __("Original Header")
-    var transHead = __("Translation Header")
-    var myDelete = __("Delete")
-    var myRecordDeleted = __("Record deleted: ")
-    var recordNotFound = __("Record not found: ")
-    var DownLoadPath = ""
+    let saveText = __("SaveRec");
+    var deleteText = __("Delete");
+    var deletedText = __("Deleted");
+    var message = __("Translation updated successfully!");
+    var title = __("Manage glossary");
+    var DeepLClose = __("Close");
+    var ImpCSV = __("Import CSV");
+    var ExpCSV = __("Export CSV");
+    var AddEntry = __("Add Entry");
+    var mySearch = __("Search");
+    var searchLoc = __("Enter Locale");
+    var searchOrig = __("Enter Original");
+    var locHead = __("Locale Header");
+    var origHead = __("Original Header");
+    var transHead = __("Translation Header");
+    var myDelete = __("Delete");
+    var myRecordDeleted = __("Record deleted: ");
+    var recordNotFound = __("Record not found: ");
 
-    await chrome.storage.local.get(["DownloadPath"], function (data) {
-       // console.debug("Download path:", data)
-        DownloadPath =  data.DownloadPath
-        if (DownloadPath == "" || DownloadPath == null) {
-            DownloadPath = "C:\\Temp\\"
-        }
-     // console.debug("pad:",DownloadPath)
-        const modalHTML = `
-<div id="DeepLmodal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999;">
-  <div style="background:white; padding:20px; margin:auto; width:60%; position:relative; top:-20vh;">
-   
+    let store = await chrome.storage.local.get(["DownloadPath"]);
+    let DownloadPath = store.DownloadPath;
+    if (DownloadPath == "" || DownloadPath == null) {
+        DownloadPath = "C:\\Temp\\";
+    }
 
-    <h2>${title}</h2>
-    <button onclick="closeModalClicked()">${DeepLClose}</button>
-    
-    <button 
-     data-delete="${myDelete}" 
-      data-deleted="${myRecordDeleted}" 
-      onclick="importDeepLCSV(this.dataset.delete, this.dataset.deleted)"
-    >
-      ${ImpCSV}
-    </button>
-    
-    <button onclick="exportDeepLCSV()">${ExpCSV}</button>
-    <button id="addEntryButton">${AddEntry}</button>
-    <input type="text" id="searchLocale" placeholder="${searchLoc}">
-    <input type="text" id="searchOriginal" placeholder="${searchOrig}">
-    
-    <button onclick="startSearch('${saveText}', '${deleteText}','${myRecordDeleted}', '${recordNotFound}', '${message}')">${mySearch}</button>
+    // Overlay + panel
+    const overlay = document.createElement("div");
+    overlay.id = "DeepLmodal";
+    overlay.style.cssText = "display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999;";
 
-    <table border="1">
-      <thead>
-        <tr><th>${locHead}</th><th>${origHead}</th><th>${transHead}</th></tr>
-      </thead>
-      <tbody id="recordsTableBody"></tbody>
-    </table>
-  </div>
-</div>
+    const panel = document.createElement("div");
+    panel.style.cssText = "background:white; padding:20px; margin:auto; width:60%; position:relative; top:-20vh;";
 
-`;
+    // Titel
+    const h2 = document.createElement("h2");
+    h2.textContent = decodeEntities(title);
 
-        // Append modal to body
-        document.body.insertAdjacentHTML("beforeend", modalHTML);
-        document.getElementById("DeepLmodal").style.display = "block";
-        let locale = checkLocale() || 'en';
-        locale = locale.toUpperCase()
-        listAllRecords(locale, myDelete, myRecordDeleted);
-        document.getElementById("addEntryButton").addEventListener("click", addEntry);
-        // We need to set the locale to the working locale in the modal
-        setSearchLocale(locale)
-    })
+    // Knoppen
+    const closeBtn = document.createElement("button");
+    closeBtn.id = "deeplCloseBtn";
+    closeBtn.textContent = decodeEntities(DeepLClose);
+
+    const importBtn = document.createElement("button");
+    importBtn.id = "deeplImportBtn";
+    importBtn.dataset.delete = myDelete;          // data-delete, veilig via dataset
+    importBtn.dataset.deleted = myRecordDeleted;  // data-deleted
+    importBtn.textContent = decodeEntities(ImpCSV);
+
+    const exportBtn = document.createElement("button");
+    exportBtn.id = "deeplExportBtn";
+    exportBtn.textContent = decodeEntities(ExpCSV);
+
+    const addBtn = document.createElement("button");
+    addBtn.id = "addEntryButton";
+    addBtn.textContent = decodeEntities(AddEntry);
+
+    // Zoekvelden
+    const searchLocaleInput = document.createElement("input");
+    searchLocaleInput.type = "text";
+    searchLocaleInput.id = "searchLocale";
+    searchLocaleInput.placeholder = decodeEntities(searchLoc);
+
+    const searchOriginalInput = document.createElement("input");
+    searchOriginalInput.type = "text";
+    searchOriginalInput.id = "searchOriginal";
+    searchOriginalInput.placeholder = decodeEntities(searchOrig);
+
+    const searchBtn = document.createElement("button");
+    searchBtn.id = "deeplSearchBtn";
+    searchBtn.textContent = mySearch;
+
+    // Tabel
+    const table = document.createElement("table");
+    table.border = "1";
+
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    [locHead, origHead, transHead].forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = decodeEntities(h);
+        headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+
+    const tbody = document.createElement("tbody");
+    tbody.id = "recordsTableBody";
+
+    table.append(thead, tbody);
+
+    // Alles samenvoegen
+    panel.append(h2, closeBtn, importBtn, exportBtn, addBtn,
+        searchLocaleInput, searchOriginalInput, searchBtn, table);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    overlay.style.display = "block";
+
+    let locale = (checkLocale() || 'en').toUpperCase();
+    listAllRecords(locale, myDelete, myRecordDeleted);
+    setSearchLocale(locale);
+
+    // Wire every button here — no inline handlers anywhere in the markup
+    document.getElementById("deeplCloseBtn").addEventListener("click", closeModalClicked);
+    document.getElementById("deeplExportBtn").addEventListener("click", exportDeepLCSV);
+    document.getElementById("addEntryButton").addEventListener("click", addEntry);
+
+    document.getElementById("deeplImportBtn").addEventListener("click", function (e) {
+        importDeepLCSV(e.currentTarget.dataset.delete, e.currentTarget.dataset.deleted);
+    });
+
+    document.getElementById("deeplSearchBtn").addEventListener("click", function () {
+        startSearch(saveText, deleteText, myRecordDeleted, recordNotFound, message);
+    });
 }
-
 
 function createAndOpenModal() {
     //console.debug("locale:",locale)
@@ -375,8 +905,9 @@ async function getTM(myLi, row, record, destlang, original, replaceVerb, transty
          }
          else {
             // if it is as single with local then we need also update the preview
-             preview.innerText = translatedText;
-             preview.innerHTML = translatedText
+            preview.innerText = translatedText;
+            preview.TextContent = translatedText;
+             //preview.innerHTML = translatedText
              preview.value = translatedText;
              current.innerText = "transFill";
              current.value = "transFill";
@@ -1045,8 +1576,9 @@ function addEntry() {
 function saveNewRecord() {
     console.debug("Saving record...");
     let locale = document.getElementById("locale").value.trim();
-    const original = document.getElementById("original").value.trim();
-    const translation = document.getElementById("translation").value.trim();
+    // We should not remove the blanks before and after!
+    const original = document.getElementById("original").value;
+    const translation = document.getElementById("translation").value;
     myDelete = __("Delete")
     myRecordDeleted = __("Record deleted: ")
     myRecordSaved = __("Record saved successfully!")

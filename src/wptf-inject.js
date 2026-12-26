@@ -266,35 +266,35 @@ function listAllRecords(locale,myDelete,myRecordDeleted) {
 
 function displayRecords(records, myDelete, myRecordDeleted) {
     const tableBody = document.getElementById("recordsTableBody");
-    tableBody.innerHTML = "";
-    let deleteText =myDelete; 
-    
+    tableBody.replaceChildren(); // clear safely
+
     records.forEach((record) => {
         const row = document.createElement("tr");
 
-        // Add the record data to the row
-        row.innerHTML = `
-            <td>${record.locale}</td>
-            <td>${record.original}</td>
-            <td>${record.translation}</td>
-            <td><button class="delete-btn">${deleteText}</button></td>
-        `;
+        const tdLocale = document.createElement("td");
+        tdLocale.textContent = record.locale ?? "";
 
-        // Add event listener for the delete button
-        const deleteButton = row.querySelector(".delete-btn");
+        const tdOriginal = document.createElement("td");
+        tdOriginal.className = "gloss-cell";        // wrapping handled in CSS, not inline
+        tdOriginal.textContent = record.original ?? "";
 
-        // Explicitly pass locale and original values from record
+        const tdTranslation = document.createElement("td");
+        tdTranslation.className = "gloss-cell";
+        tdTranslation.textContent = record.translation ?? "";
+
+        const tdAction = document.createElement("td");
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-btn";
+        deleteButton.textContent = myDelete;
         deleteButton.addEventListener("click", function () {
-            // Log the values when button is clicked to verify correct values
-            //console.debug("Deleting record with locale:", record.locale, "and original:", record.original);
-            deleteRecord(record.locale, record.original, deleteText, myRecordDeleted); // Pass record values to deleteRecord
+            deleteRecord(record.locale, record.original, myDelete, myRecordDeleted);
         });
+        tdAction.appendChild(deleteButton);
 
-        // Append the row to the table body
+        row.append(tdLocale, tdOriginal, tdTranslation, tdAction);
         tableBody.appendChild(row);
     });
 }
-
 function saveTranslation(locale, original,deleteText,message) {
     const newTranslation = document.getElementById("editTranslation").value.trim();
 
@@ -318,12 +318,22 @@ function saveTranslation(locale, original,deleteText,message) {
                 cursor.update(updatedRecord);
 
                 // Update the UI
+              //  const translationCell = document.getElementById("editTranslation").parentNode;
+               // translationCell.innerHTML = newTranslation;
                 const translationCell = document.getElementById("editTranslation").parentNode;
-                translationCell.innerHTML = newTranslation;
+                translationCell.textContent = newTranslation;
+
 
                 // Restore the delete button
                 const saveCell = translationCell.nextElementSibling;
-                saveCell.innerHTML = `<button class="delete-btn" onclick="deleteRecord('${locale}', '${original}', '${deleteText}')">${deleteText})</button>`;
+                saveCell.replaceChildren();
+
+                const deleteBtn = document.createElement("button");
+                deleteBtn.className = "delete-btn";
+                deleteBtn.textContent = deleteText;   // stray ")" is weg
+                deleteBtn.addEventListener("click", () => deleteRecord(locale, original, deleteText));
+
+                saveCell.appendChild(deleteBtn);
                 alert(message);
             }
         };
@@ -361,8 +371,8 @@ function deleteRecord(locale, original,myDelete,myRecordDeleted) {
     });
 }
 function closeModalClicked() {
-    document.getElementById("DeepLmodal").style.display = "none";
-   // console.debug("we closed the modal")
+    const modal = document.getElementById("DeepLmodal");
+    if (modal) modal.remove();
 }
 function startSearch(knopText, deleteText, myRecordDeleted, recordNotFound, message) {
     const locale = document.getElementById("searchLocale").value.trim();
@@ -509,7 +519,7 @@ function searchRecord(locale, original, saveText, deleteText, myRecordDeleted, r
     }
 
     for (let row of rows) {
-        const localeCell = row.cells[0].textContent.trim();
+        const localeCell = row.cells[0].textContent;
         const originalCell = row.cells[1].textContent.trim();
 
         if (localeCell.toLowerCase() === locale.toLowerCase() &&
@@ -521,19 +531,35 @@ function searchRecord(locale, original, saveText, deleteText, myRecordDeleted, r
             const translationCell = row.cells[2];
             let currentTranslation = '';
 
-            const input = translationCell.querySelector('input');
+            let input = translationCell.querySelector('input');
             if (input) {
                 currentTranslation = input.value;
             } else {
-                currentTranslation = translationCell.textContent.trim();
+                currentTranslation = translationCell.textContent;
             }
 
-            translationCell.innerHTML = `<input type="text" value="${currentTranslation}" id="editTranslation">`;
+            translationCell.replaceChildren(); // leegmaken
 
+            input = document.createElement("input");
+            input.type = "text";
+            input.id = "editTranslation";
+            input.value = currentTranslation;   // value via property → veilig, ook met quotes in de tekst
+
+            translationCell.appendChild(input);
             const saveCell = row.cells[3];
-            saveCell.innerHTML = `<button onclick="saveTranslation('${locale}', '${original}', '${deleteText}','${message}')">${saveText}</button>
-                                  <button onclick="deleteRecord('${locale}', '${original}', '${deleteText}', '${myRecordDeleted}')">${deleteText}</button>`;
+            saveCell.replaceChildren(); // leegmaken
 
+            const saveBtn = document.createElement("button");
+            saveBtn.textContent = saveText;
+            saveBtn.addEventListener("click", () => saveTranslation(locale, original, deleteText, message));
+
+            const deleteBtn = document.createElement("button");
+            deleteBtn.textContent = deleteText;
+            deleteBtn.addEventListener("click", () => deleteRecord(locale, original, deleteText, myRecordDeleted));
+
+            saveCell.append(saveBtn, deleteBtn);
+           // saveCell.value = `<button onclick="saveTranslation('${locale}', '${original}', '${deleteText}','${message}')">${saveText}</button>
+           //                       <button onclick="deleteRecord('${locale}', '${original}', '${deleteText}', '${myRecordDeleted}')">${deleteText}</button>`;
             found = true;
             break;
         }
@@ -544,6 +570,10 @@ function searchRecord(locale, original, saveText, deleteText, myRecordDeleted, r
     }
 }
 
+function highlightSpaces(value) {
+    return value.replace(/^(\s+)/, '<span style="background-color: #ddd;">$1</span>')
+                .replace(/(\s+)$/, '<span style="background-color: #ddd;">$1</span>');
+}
 
 function loadGlossaryFromDB(apiKey, DeeplFree,language) {
     // Ensure gloss is properly initialized as an array
@@ -581,3 +611,12 @@ function loadGlossaryFromDB(apiKey, DeeplFree,language) {
     });
 }
 
+//function setSafeHTML(el, html) {
+ //   if ('setHTML' in el) {
+        // Empty config = allow all elements/attributes,
+        // strip only XSS vectors (scripts, event handlers, js: URLs)
+  //      el.setHTML(html, { sanitizer: new Sanitizer({}) });
+  //  } else {
+  //      el.innerHTML = html; // fallback for browsers without Sanitizer API
+  //  }
+//}

@@ -7,35 +7,72 @@
 
 async function translateWithOllama(original, destlang, record, OpenAIPrompt, preverbs, rowId, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt) {
     var myTranslatedText = "";
+    /****************************************************
+ * LOCALE → LANGUAGE NAME
+ ****************************************************/
+const LOCALE_TO_LANGUAGE = {
+    af: "Afrikaans",   ar: "Arabic",      bg: "Bulgarian",
+    bn: "Bengali",     cs: "Czech",        da: "Danish",
+    de: "German",      el: "Greek",        es: "Spanish",
+    et: "Estonian",    fa: "Persian",      fi: "Finnish",
+    fr: "French",      he: "Hebrew",       hi: "Hindi",
+    hr: "Croatian",    hu: "Hungarian",    hy: "Armenian",
+    id: "Indonesian",  it: "Italian",      ja: "Japanese",
+    ka: "Georgian",    ko: "Korean",       lt: "Lithuanian",
+    lv: "Latvian",     mk: "Macedonian",   ms: "Malay",
+    nl: "Dutch",       no: "Norwegian",    pl: "Polish",
+    pt: "Portuguese",  ro: "Romanian",     ru: "Russian",
+    sk: "Slovak",      sl: "Slovenian",    sq: "Albanian",
+    sr: "Serbian",     sv: "Swedish",      th: "Thai",
+    tr: "Turkish",     uk: "Ukrainian",    ur: "Urdu",
+    vi: "Vietnamese",  zh: "Chinese"
+};
     // Ensure ollamaModel has a valid value, fallback to default
     let mymodel = (typeof ollamaModel === "string" && ollamaModel.trim()) ? ollamaModel : "gemma3:27b";
     // Replace glossary and language names
-    let convertedGlossary = await convertGlossaryForOllamaMerged(openAiGloss)
-    //let newConverted = convertGlossaryToQuoted(convertedGlossary)
-    let myprompt = await ollamaPrompt.replaceAll("{{OpenAiGloss}}", convertedGlossary);
     
+    //console.debug("Converted Glossary for Ollama:", convertedGlossary);
+    //let newConverted = convertGlossaryToQuoted(convertedGlossary)
+    let originalPreProcessed = await preProcessOriginal(original, preverbs, "Ollama");
+   
+    if (toBoolean(DebugMode)) console.debug("Ollama Pre-processed Original:", originalPreProcessed);
+    // compact glossary (IMPORTANT IMPROVEMENT)
+    //console.debug("Original glossary:", openAiGloss)
+    const filteredGloss = pruneGlossary(
+       openAiGloss,
+       originalPreProcessed,
+       record
+     );
+   // console.debug("Filtered glossary (line breaks):", filteredGloss)
+    const compactGloss = filteredGloss.replace(/\n+/g, "|");
+    //console.debug("Filtered glossary:", compactGloss)
+    let convertedGlossary = await convertGlossaryForOllamaMerged(compactGloss)
+    //originalPreProcessed = await applyGlossaryMap(originalPreProcessed, convertedGlossary)
+    // Replace glossary and language names
+    // Strip [[COMMENT]] lines, then fill static placeholders once.
+    if (typeof stripPromptComments === "function") {
+        ollamaPrompt = stripPromptComments(ollamaPrompt);
+    }
+    console.debug("glossary:", convertedGlossary)
+    let myprompt = await ollamaPrompt.replaceAll("{{OpenAiGloss}}", convertedGlossary);
+    myprompt =  await myprompt.replaceAll("{{TEXT}}", originalPreProcessed);
+    //myprompt = ollamaPrompt
     myprompt = await myprompt.replaceAll("{{tone}}", OpenAITone);
-     if (destlang === 'nl') myprompt = myprompt.replaceAll("{{toLanguage}}", 'Dutch');
-     else if (destlang === 'de') myprompt = myprompt.replaceAll("{{toLanguage}}", 'German');
-     else if (destlang === 'fr') myprompt = myprompt.replaceAll("{{toLanguage}}", 'French');
-     else if (destlang === 'uk') myprompt = myprompt.replaceAll("{{toLanguage}}", 'Ukrainian'); 
-     else if (destlang === 'es') myprompt = myprompt.replaceAll("{{toLanguage}}", 'Spanish');
-     else if (destlang === 'it') myprompt = myprompt.replaceAll("{{toLanguage}}", 'Italian');
-     else if (destlang === 'pt') myprompt = myprompt.replaceAll("{{toLanguage}}", 'Portuguese');
-     else if (destlang === 'ru') myprompt = myprompt.replaceAll("{{toLanguage}}", 'Russian');
-     else myprompt = await myprompt.replaceAll("{{toLanguage}}", destlang);
+    
+     const resolvedLanguage = LOCALE_TO_LANGUAGE[destlang] ?? destlang;
 
+     myprompt = await myprompt.replaceAll("{{toLanguage}}", resolvedLanguage);
+
+    //console.debug("Ollama Prompt after replacements:", myprompt);
     if (toBoolean(is_editor)) {
         showTranslationSpinner(__("Fetching translation…"));
     }
      
-    let originalPreProcessed = await preProcessOriginal(original, preverbs, "Ollama");
-    originalPreProcessed = await applyGlossaryMap(originalPreProcessed, convertedGlossary)
-    if (toBoolean(DebugMode)) console.debug("Ollama Pre-processed Original:", originalPreProcessed);
-
+    
+    //console.debug("originalPreProcessed:", originalPreProcessed)
     let max_Tokens = await estimateMaxTokens(originalPreProcessed);
     let prompt_tokens = await estimateMaxTokens(myprompt);
-    max_Tokens = max_Tokens + prompt_tokens
+    max_Tokens = max_Tokens
     
     return new Promise((resolve, reject) => {
                        
@@ -43,7 +80,6 @@ async function translateWithOllama(original, destlang, record, OpenAIPrompt, pre
                             action: "ollama_translate",
                             data: {
                                 text: originalPreProcessed,                          // string to translate
-                                target_lang: destlang,               // optional, can be ignored by background
                                 apiKey: apikeyOllama,                   // your API key
                                 systemPrompt:myprompt,                // string, e.g., "Translate EN → NL, formal"
                                 model: mymodel,          // example model, must exist
@@ -83,24 +119,24 @@ async function translateWithOllama(original, destlang, record, OpenAIPrompt, pre
                            
                             translatedText = response.translation
 							translatedText = await normalizeExtraNewlines(original, translatedText)
-                             let convertedGlossary = GLOBAL_GLOSSARY;
-                             if (convertedGlossary) {
-                                translatedText = applyOpenAiGlossary(
-                                translatedText,
-                                convertedGlossary
-                                  );
-                            }
+                            // let convertedGlossary = GLOBAL_GLOSSARY;
+                            // if (convertedGlossary) {
+                              //  translatedText = applyOpenAiGlossary(
+                              //  translatedText,
+                              //  convertedGlossary
+                             //     );
+                           // }
                                  myTranslatedText = await postProcessTranslation(
-                                 original,
-                                 translatedText,
-                                 replaceVerb,
-                                originalPreProcessed,
-                                "Ollama",
-                                convertToLower,
-                                spellCheckIgnore,
-                                destlang
-                                    );
-                           
+                                    original,
+                                    translatedText,
+                                    replaceVerb,
+                                    originalPreProcessed,
+                                    "Ollama",
+                                    convertToLower,
+                                    spellCheckIgnore,
+                                    destlang
+                                  );
+                            
                                let current = "untranslated"
                                await processTransl(
                                  original,

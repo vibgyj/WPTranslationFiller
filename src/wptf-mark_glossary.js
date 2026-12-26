@@ -1,39 +1,62 @@
 ﻿// This script handles all necessary functions to mark a glossary word
 
 // Create glossArray from span elements
-function createGlossArray(spanElements) {
+function createGlossArray(spanElements, newGloss) {
     const glossArray = [];
     let glossIndexCounter = 0;
 
-    for (const span of spanElements) {
-        const dataTranslations = span.getAttribute('data-translations');
-        if (!dataTranslations) continue;
+    // Haal de vertaalvarianten uit de span's eigen data-translations attribuut.
+    // Dit is de locale-vertaling die al bij de span hoort, dus:
+    //  - werkt ongeacht of de brontekst enkelvoud of meervoud is
+    //    ("directories" hoeft niet naar "directory" gesingulariseerd te worden)
+    //  - is taal-onafhankelijk (geen aanname over de brontaal)
+    //  - splitst slash-varianten ("folder/directory" -> ["folder","directory"])
+    function variantsFromSpan(spanEl) {
+        const raw = spanEl && spanEl.dataset ? spanEl.dataset.translations : null;
+        if (!raw) return null;
 
+        let parsed;
         try {
-            const parsedEntries = JSON.parse(dataTranslations);
-            const allVariants = [];
-
-            for (const entry of parsedEntries) {
-                if (entry.translation) {
-                    const unescaped = entry.translation.replace(/\\\//g, '/');
-                    const splitVariants = unescaped
-                        .split('/')
-                        .map(t => t.trim().toLowerCase())
-                        .filter(Boolean);
-                    allVariants.push(...splitVariants);
-                }
-            }
-
-            if (allVariants.length > 0) {
-                glossArray.push({
-                    word: allVariants,
-                    originalWord: span.textContent.trim().toLowerCase(),  // <-- store original English word here
-                    glossIndex: glossIndexCounter++
-                });
-            }
+            parsed = JSON.parse(raw);
         } catch (e) {
-            console.warn('Invalid JSON in data-translations:', dataTranslations, e);
+            return null;
         }
+        if (!Array.isArray(parsed)) return null;
+
+        const variants = parsed
+            .flatMap(t => String(t && t.translation ? t.translation : "").split('/'))
+            .map(s => s.replaceAll("&#39;", "'").trim().toLowerCase())
+            .filter(Boolean);
+
+        return variants.length ? [...new Set(variants)] : null;
+    }
+
+    for (const span of spanElements) {
+        const originalWord = span.textContent.trim().toLowerCase();
+
+        // Primair: varianten uit de span zelf.
+        let allVariants = variantsFromSpan(span);
+
+        // Fallback: de oude lookup in newGloss, mocht een span geen bruikbare
+        // data-translations hebben.
+        if (!allVariants && newGloss) {
+            const translations = newGloss.get(originalWord);
+            if (translations && translations.length > 0) {
+                allVariants = translations
+                    .flat()
+                    .map(t => String(t).trim().toLowerCase())
+                    .filter(Boolean);
+            }
+        }
+
+        if (!allVariants || allVariants.length === 0) continue;
+
+        glossArray.push({
+            word: allVariants,
+            originalWord: originalWord,
+            glossIndex: glossIndexCounter++,
+            span: span
+        });
     }
 
     return glossArray;
@@ -111,57 +134,99 @@ function matchesWithLocalePrefix(locale, variant, translationWord) {
 }
 
 
-function getInflectedFormsForLocale(locale, word) {
-    const forms = new Set();
+// Bepaalt de werkwoordstam van een -en / -ing / -ingen woord.
+// open:   stam vóór een klinker-uitgang  (bestell-en, bewar-en, ondersteun-en)
+// closed: stam vóór een medeklinker-uitgang of zonder uitgang (bestel-t, bewaar-t, ondersteun-t)
+function getDutchVerbStems(word) {
+    const m = word.match(/^(.{3,}?)(ingen|ing|en)$/);
+    if (!m) return null;
+    const open = m[1];
+    let closed;
+    if (/([bcdfgklmnprst])\1$/.test(open)) {
+        closed = [open.slice(0, -1)];                 // bestell -> bestel
+    } else {
+        closed = [open];
+        const v = open.match(/^(.*[^aeiou])([aeou])([^aeiouy])$/);
+        if (v) closed.push(v[1] + v[2] + v[2] + v[3]); // bewar -> bewaar
+    }
+    return { open, closed };
+}
+// Herkent "voegt ... toe" en "toe te voegen" voor glossary-woord "toevoegen"
+function countDutchSeparable(tokens, word) {
+    const particles = ['toe', 'uit', 'aan', 'in', 'op', 'af'];
+    const particle = particles.find(p => word.startsWith(p));
+    if (!particle) return 0;
 
-    if (locale === 'nl' || locale === 'nl-be') {
-        // Noun pluralizations
-        const commonSuffixes = ['en', 's', 'eren'];
-        for (const suffix of commonSuffixes) {
-            forms.add(word + suffix);
-        }
+    const base = word.slice(particle.length);          // "voegen"
+    if (!/en$/.test(base) || /ing(en)?$/.test(base)) return 0;
+    const s = getDutchVerbStems(base);                 // open: "voeg"
+    if (!s) return 0;
 
-        if (word.endsWith('en')) {
-            const stem = word.slice(0, -2);
-            forms.add(stem + 'ing');
-            forms.add(stem + 'ingen');
-        }
-
-        if (word.endsWith('ing')) {
-            forms.add(word + 'en');
-            forms.add(word.slice(0, -3) + 'ingen');
-        }
-
-        // Adjective inflections (e.g., beschikbaar → beschikbare)
-        if (word.endsWith('baar')) {
-            forms.add(word + 'e'); // beschikbaar → beschikbare
-            const root = word.slice(0, -3); // remove 'aar'
-            forms.add(root + 'are');        // beschikbaar → beschikbare
-        }
-        if (word.endsWith("uut")) {
-            const root = word.slice(0, -3); // remove 'uut'
-            forms.add(root + 'uten'); 
-           // console.debug("in second:",forms)
-        }
+    const finite = new Set([s.open + 'en']);
+    for (const c of s.closed) {
+        for (const e of ['', 't', 'de', 'te', 'den', 'ten']) finite.add(c + e);
     }
 
-    if (locale === 'de') {
-        const germanSuffixes = ['e', 'en', 'n', 'er', 's'];
-        for (const suffix of germanSuffixes) {
-            forms.add(word + suffix);
+    let count = 0;
+    tokens.forEach((t, i) => {
+        if (!finite.has(t)) return;
+        for (let j = Math.max(0, i - 2); j <= Math.min(tokens.length - 1, i + 12); j++) {
+            if (j !== i && tokens[j] === particle) { count++; return; }
         }
-    }
-
-    if (locale === 'ru') {
-        const russianSuffixes = ['ы', 'и', 'а', 'я'];
-        for (const suffix of russianSuffixes) {
-            forms.add(word + suffix);
-        }
-    }
-
-    return Array.from(forms);
+    });
+    return count;
 }
 
+function getInflectedFormsForLocale(locale, word) {
+    const forms = new Set();
+    const lang = String(locale || '').toLowerCase().split(/[-_]/)[0]; // nl_NL, nl-be, NL → nl
+
+    if (lang === 'nl') {
+        // Meervouden van zelfstandige naamwoorden
+        for (const suffix of ['en', 's', 'eren']) {
+            forms.add(word + suffix);
+        }
+
+        // Werkwoord <-> -ing-naamwoord, beide richtingen:
+        // ondersteuning / ondersteunen -> ondersteunt, ondersteunde, ondersteund, ...
+        const stems = getDutchVerbStems(word);
+        if (stems) {
+            for (const end of ['en', 'end', 'ende', 'ing', 'ingen']) {
+                forms.add(stems.open + end);
+            }
+            for (const c of stems.closed) {
+                for (const end of ['', 't', 'd', 'de', 'te', 'den', 'ten']) {
+                    forms.add(c + end);
+                }
+                forms.add('ge' + c + 'd');
+                forms.add('ge' + c + 't');
+            }
+        }
+
+        // Bijvoeglijke naamwoorden: beschikbaar -> beschikbare
+        if (word.endsWith('baar')) {
+            forms.add(word.slice(0, -3) + 'are');
+        }
+        if (word.endsWith('uut')) {
+            forms.add(word.slice(0, -3) + 'uten');
+        }
+    }
+
+    if (lang === 'de') {
+        for (const suffix of ['e', 'en', 'n', 'er', 's']) {
+            forms.add(word + suffix);
+        }
+    }
+
+    if (lang === 'ru') {
+        for (const suffix of ['ы', 'и', 'а', 'я']) {
+            forms.add(word + suffix);
+        }
+    }
+
+    forms.delete(word); // basisvorm wordt al door shortMatches geteld
+    return Array.from(forms);
+}
 function matchesWithLocaleVerbSystem(locale, base, word) {
     if (locale === 'nl' || locale === 'nl-be') {
         const prefixes = ['ge', 'her', 'ver', 'be', 'ont'];
@@ -196,17 +261,41 @@ function extractUrlLikeSegments(translation, tldPattern) {
 }
 
 
-function findAllMissingWords(translationText, glossWords, locale = 'nl') {
+function findAllMissingWords(translationText, glossWords, locale = 'nl', strictValidation = false) {
+    if (translationText == null || translationText === undefined) {
+        console.debug("findAllMissingWords: translationText is null or undefined");
+        return [];
+    }
     const translation = translationText.toLowerCase();
     const wordsInTranslation = translation.split(/\W+/);
     const missingTranslations = [];
 
-    const matchPool = {}; // key: stringified word array, value: total matches
-    const entriesByKey = {}; // key: stringified word array, value: array of entries
+    const matchPool = {};
+    const entriesByKey = {};
+    strictValidation = toBoolean(strictValidation);
 
-    // Build a glossary word lookup for compound match support
+    // Normalize a word array: split slash-joined variants, trim, lowercase, drop empties.
+    // Works whether the parser gave ["opgeslagen","bespaart"] or ["opgeslagen/bespaart"].
+    const normVariants = (wordArr) =>
+        (wordArr || [])
+            .flatMap(w => String(w).split('/'))
+            .map(s => s.trim().toLowerCase())
+            .filter(s => s && !/^[-–—_?.\s]+$/.test(s));   // leeg of placeholder -> weg
+    // Speciale regex-tekens escapen, zodat "c++" of "e-mail (adres)" geen fout geeft
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    // DEBUG — hier, NA normVariants
+   // glossWords
+    //    .filter(e => String(e.originalWord || '').toLowerCase().includes('please'))
+    //    .forEach(e => console.log('[DEBUG please]', {
+     //       word: e.word,
+      //      typeofWord: typeof e.word,
+      //      isArray: Array.isArray(e.word),
+      //      originalWord: e.originalWord,
+      //      variants: normVariants(e.word),
+      //  }));
     const allGlossaryWords = new Set();
-    glossWords.forEach(entry => entry.word.forEach(w => allGlossaryWords.add(w.toLowerCase())));
+    glossWords.forEach(entry => normVariants(entry.word).forEach(w => allGlossaryWords.add(w)));
 
     function splitCompoundWord(word) {
         const matches = [];
@@ -222,6 +311,8 @@ function findAllMissingWords(translationText, glossWords, locale = 'nl') {
 
     // === First pass: Count matches ===
     glossWords.forEach(entry => {
+        // NIEUW: glossary-woord zonder vertaling -> niet controleren, niet meetellen
+        if (normVariants(entry.word).length === 0) return;
         const wordKey = JSON.stringify(entry.word);
         if (!entriesByKey[wordKey]) entriesByKey[wordKey] = [];
         entriesByKey[wordKey].push(entry);
@@ -229,17 +320,21 @@ function findAllMissingWords(translationText, glossWords, locale = 'nl') {
 
         let matchCount = 0;
 
-        for (const variant of entry.word) {
-            const lowerVariant = variant.toLowerCase();
+        for (const lowerVariant of normVariants(entry.word)) {
             const isShort = lowerVariant.length <= 2;
 
             const shortMatches = wordsInTranslation.filter(w => w === lowerVariant).length;
             const inflectedForms = getInflectedFormsForLocale(locale, lowerVariant);
             const inflectedMatches = wordsInTranslation.filter(w => inflectedForms.includes(w)).length;
 
-            const combinedMatches = (!isShort)
-                ? (translation.match(new RegExp(`\\b\\w*${lowerVariant}\\w*\\b`, 'g')) || []).length
-                : 0;
+            let combinedMatches = 0;
+            if (strictValidation) {
+                combinedMatches = (!isShort)
+                    ? (translation.match(new RegExp(`\\b${esc(lowerVariant)}\\b`, 'g')) || []).length
+                    : 0;
+            } else {
+                combinedMatches = new RegExp(`\\b${esc(lowerVariant)}\\b`, 'i').test(translation) ? 1 : 0;
+            }
 
             let compoundMatches = 0;
             for (const token of wordsInTranslation) {
@@ -249,10 +344,18 @@ function findAllMissingWords(translationText, glossWords, locale = 'nl') {
                 }
             }
 
-            matchCount += shortMatches + inflectedMatches + combinedMatches + compoundMatches;
+            const separableMatches = countDutchSeparable(wordsInTranslation, lowerVariant);
+
+            matchCount += shortMatches + inflectedMatches + combinedMatches + compoundMatches + separableMatches;
         }
 
         matchPool[wordKey] = matchCount;
+     //   console.debug('glossary check', {
+        //    locale, wordKey, matchCount, expected: entriesByKey[wordKey].length,
+         //   forms: normVariants(entry.word).map(v => getInflectedFormsForLocale(locale, v))
+        //});
+      //  console.debug('[WPTF] source:', getInflectedFormsForLocale.toString());
+       // console.debug('[WPTF] stems:', typeof getDutchVerbStems === 'function' ? getDutchVerbStems('ondersteuning') : 'getDutchVerbStems bestaat niet');
     });
 
     // === Second pass: Detect missing ===
@@ -261,17 +364,16 @@ function findAllMissingWords(translationText, glossWords, locale = 'nl') {
         const foundMatches = matchPool[wordKey] || 0;
         const expectedCount = entries.length;
         const missingCount = expectedCount - foundMatches;
-
         if (missingCount <= 0) continue;
 
         entries.forEach(entry => {
             const lowerOriginal = entry.originalWord?.toLowerCase();
-            const lowerVariants = entry.word.map(w => w.toLowerCase());
+            const lowerVariants = normVariants(entry.word);
 
             // STEP 1 – if untranslated word is in a URL, skip completely
             if (lowerOriginal && translation.includes(lowerOriginal)) {
                 const originalInUrl = wptf_check_for_URL(lowerOriginal, translation);
-                if (originalInUrl) return; // skip
+                if (originalInUrl) return;
             }
 
             // STEP 2 – if untranslated word is in text but not translated
@@ -281,25 +383,33 @@ function findAllMissingWords(translationText, glossWords, locale = 'nl') {
                     missingTranslations.push({
                         glossIndex: glossWords.indexOf(entry),
                         word: entry.word,
-                        missingCount
+                        missingCount,
+                        span: entry.span
                     });
                     return;
                 }
             }
 
             // STEP 3 – check for translated variants
-            const anyVariantInText = lowerVariants.some(variant => translation.includes(variant));
-            if (anyVariantInText) return; // at least one translation is present — OK
+            const anyVariantInText = lowerVariants.some(variant => {
+                if (strictValidation) {
+                    return new RegExp(`\\b${esc(variant)}\\b`, 'i').test(translation);
+                } else {
+                    return translation.includes(variant);
+                }
+            });
+            if (anyVariantInText) return;
 
             // STEP 4 – are the variants only inside URLs?
             const allInUrls = lowerVariants.every(variant => wptf_check_for_URL(variant, translation));
-            if (allInUrls) return; // avoid reporting
+            if (allInUrls) return;
 
             // STEP 5 – variants not in text or URL → truly missing
             missingTranslations.push({
                 glossIndex: glossWords.indexOf(entry),
                 word: entry.word,
-                missingCount
+                missingCount,
+                span: entry.span
             });
         });
     }
@@ -307,125 +417,16 @@ function findAllMissingWords(translationText, glossWords, locale = 'nl') {
     return missingTranslations;
 }
 
-function working_findAllMissingWords(translationText, glossWords, locale = 'nl') {
-    
-    const translation = translationText.toLowerCase();
-    const wordsInTranslation = translation.split(/\W+/);
-
-    const matchPool = {}; // key: stringified word array, value: total matches
-    const entriesByKey = {}; // key: stringified word array, value: array of entries
-    const missingTranslations = [];
-
-    // Extended domain list including localized TLDs
-    const knownTLDs = [
-        'com', 'nl', 'be', 'de', 'fr', 'es', 'it', 'eu', 'uk', 'us',
-        'net', 'org', 'co', 'biz', 'info', 'io', 'gov', 'edu'
-    ];
-    const tldPattern = knownTLDs.join('|');
-
-    const urlLikeSegments = (translation.match(new RegExp(`\\b[\\w.-]+\\.(${tldPattern})(\\/\\S*)?\\b`, 'gi')) || []).map(s => s.toLowerCase());
-
-    function isWordInUrl(word,translation) {
-        return urlLikeSegments.some(segment => segment.includes(word));
-    }
-
-    // First pass: accumulate total matches per word group
-    glossWords.forEach((entry) => {
-        const wordKey = JSON.stringify(entry.word);
-
-        if (!entriesByKey[wordKey]) entriesByKey[wordKey] = [];
-        entriesByKey[wordKey].push(entry);
-
-        if (matchPool[wordKey] !== undefined) return; // already processed
-
-        let matchCount = 0;
-        for (const variant of entry.word) {
-            const lowerVariant = variant.toLowerCase();
-            const isShort = lowerVariant.length <= 2;
-
-            const specialCaseCartMatched = entry.originalWord === 'cart' && translation.includes('winkelwagen');
-
-            const lowerOriginal = entry.originalWord?.toLowerCase();
-            const originalAppearsUntranslated = lowerOriginal &&
-                translation.includes(lowerOriginal) &&
-                !entry.word.some(tw => tw.toLowerCase() === lowerOriginal) &&
-                !isWordInUrl(lowerOriginal); // ✅ exclude if it's part of a domain
-
-            const shortMatches = wordsInTranslation.filter(w => w === lowerVariant).length;
-
-            // ✅ Plural and adjective forms (locale-aware)
-            const inflectedForms = getInflectedFormsForLocale(locale, lowerVariant);
-            const inflectedMatches = wordsInTranslation.filter(w => inflectedForms.includes(w)).length;
-
-            const combinedMatches = (!originalAppearsUntranslated && !isShort)
-                ? (translation.match(new RegExp(`\\b\\w*${lowerVariant}\\w*\\b`, 'g')) || []).length
-                : 0;
-
-            const totalMatches = shortMatches + inflectedMatches + combinedMatches +
-                (specialCaseCartMatched ? 1 : 0);
-
-            matchCount += totalMatches;
-
-            // console.debug(`[DEBUG] Variant "${variant}": short=${shortMatches}, inflected=${inflectedMatches}, combined=${combinedMatches}, total=${totalMatches}`);
-        }
-
-        matchPool[wordKey] = matchCount;
-    });
-
-    // Second pass: check each group of same word entries
-    for (const wordKey in entriesByKey) {
-        const entries = entriesByKey[wordKey];
-        const expectedCount = entries.length;
-        const foundMatches = matchPool[wordKey] || 0;
-        const missingCount = expectedCount - foundMatches;
-
-        if (missingCount > 0) {
-            const originalWordFoundUntranslated = entries.some(entry => {
-                if (!entry.originalWord) return false;
-                const lowerOriginal = entry.originalWord.toLowerCase();
-                const originalIsTranslation = entry.word.some(tw => tw.toLowerCase() === lowerOriginal);
-                return translation.includes(lowerOriginal) && !originalIsTranslation && !isWordInUrl(lowerOriginal,translation);
-            });
-
-            if (!originalWordFoundUntranslated) {
-                entries.forEach((entry) => {
-                    missingTranslations.push({
-                        glossIndex: glossWords.indexOf(entry),
-                        word: entry.word,
-                        missingCount
-                    });
-                });
-            } else {
-                entries.forEach((entry) => {
-                    const lowerOriginal = entry.originalWord?.toLowerCase();
-                    const originalIsTranslation = entry.word.some(tw => tw.toLowerCase() === lowerOriginal);
-
-                    if (lowerOriginal && translation.includes(lowerOriginal) && !originalIsTranslation && !isWordInUrl(lowerOriginal,translation)) {
-                        missingTranslations.push({
-                            glossIndex: glossWords.indexOf(entry),
-                            word: entry.word,
-                            missingCount
-                        });
-                    }
-                });
-            }
-        }
-    }
-
-    if (missingTranslations.length > 0) {
-        //console.debug("[DEBUG] Missing glossary entries:", missingTranslations);
-    }
-
-    return missingTranslations;
-}
-
-
 async function remove_all_gloss(myleftPanel, preview, isPlural,rowId) {
    
     var spansArray
+    var spansSingular
+    //console.debug("myleftPanel in remove_all_gloss:", myleftPanel)
     if (typeof myleftPanel != 'undefined') {
         singlepresent = myleftPanel.querySelector(`.editor-panel__left .source-string__singular`);
-        spansSingular = singlepresent.getElementsByClassName("glossary-word")
+        if (singlepresent != null) {
+            spansSingular = singlepresent.getElementsByClassName("glossary-word")
+        }
 
         if (isPlural) {
             pluralpresent = myleftPanel.querySelector(`.editor-panel__left .source-string__plural`);
@@ -433,12 +434,16 @@ async function remove_all_gloss(myleftPanel, preview, isPlural,rowId) {
             spansArray = Array.from(spansPlural)
         }
         else {
-            spansArray = Array.from(spansSingular)
+            if (spansSingular != null) {
+                spansArray = Array.from(spansSingular)
+            }
         }
-
-        for (let i = 0; i < spansArray.length; i++) {
-            spansArray[i].classList.remove('highlight');
+        if (spansArray != null) {
+            for (let i = 0; i < spansArray.length; i++) {
+                spansArray[i].classList.remove('highlight');
+            }
         }
+    
 
     }
     else {
@@ -491,6 +496,7 @@ async function mark_glossary(myleftPanel, toolTip, translation, rowId, isPlural)
             myglossary = glossary1;
         }
         newGloss = createNewGlossArray(myglossary);
+       // console.debug("newGloss:", newGloss) 
         let markleftPanel = myleftPanel;
         if (markleftPanel != null) {
             singlepresent = markleftPanel.querySelector(`.editor-panel__left .source-string__singular`);
@@ -518,7 +524,8 @@ async function mark_glossary(myleftPanel, toolTip, translation, rowId, isPlural)
                 for (let spancnt = 1; spancnt < spansArray.length; spancnt++) {
                     spansArray[spancnt].setAttribute('gloss-index', spancnt);
                 }
-                let glossWords = createGlossArray(spansArray, newGloss);
+                glossWords = createGlossArray(spansArray, newGloss);
+                //console.debug("glossWords:", glossWords)  // <-- add this
                 dutchText = translation;
 
                 if (isPlural == false) {
@@ -553,11 +560,11 @@ async function mark_glossary(myleftPanel, toolTip, translation, rowId, isPlural)
 
 
 //# mark missing glossary words in original from preview 
-async function mark_preview(preview, toolTip, translation, rowId, isPlural) {
+async function mark_preview(preview, toolTip, translation, rowId, isPlural,plural_line) {
     var glossWords
     var dutchText
     var spansArray = []
-    var markleftPanel =""
+    var markleftPanel = ""
     var missingTranslations = [];
     let locale = checkLocale() || 'en-gb'
     let FoundURL = isOnlyURL(translation);
@@ -567,81 +574,109 @@ async function mark_preview(preview, toolTip, translation, rowId, isPlural) {
         myglossary = glossary1;
     }
     newGloss = createNewGlossArray(myglossary);
-    // We do not want to mark text in an URL
+    // We do not want to mark glossary words in a plugin or theme name
+    let toTranslate = true;
+    
+    let comment = document.querySelector("#editor-" + rowId + " .source-details__comment p");
+    if (comment != null) {
+        comment = comment.innerText;
+        toTranslate = checkComments(comment.trim());
+    }
+    if (toTranslate == false) {
+        return
+    }
+   // console.debug("plural_line:", plural_line) 
     if (!FoundURL) {
         if (translation != "") {
-            // we need to have the leftPanel from preview to mark it
             markleftPanel = await document.querySelector(`#preview-${rowId} .original-text`)
             if (DefGlossary == true) {
                 myglossary = glossary
-            }
-            else {
+            } else {
                 myglossary = glossary1
             }
-            
+
             if (markleftPanel != null) {
-                
                 singlepresent = markleftPanel.innerText;
                 singularText = markleftPanel.innerText;
-                // we do not need to collect info for plural if it is not a plural
+
                 if (isPlural == true) {
-                    pluralpresent = markleftPanel.querySelector(`.editor-panel__left .source-string__plural`);
-                    pluralText = pluralpresent.getElementsByClassName('original')[0]
+                    if (isPlural == true) {
+                        // meerdere bronvormen onder de preview; kies de vorm die bij deze plural_line hoort
+                        const originalTextNodes = document.querySelectorAll(`#preview-${rowId} .original-text`);
+                        //console.debug("original-text count:", originalTextNodes.length, "| plural_line:", plural_line);
+
+                        // plural_line is 1-based in je logging (1 = eerste vorm, 2 = tweede) -> index = plural_line - 1
+                        const idx = plural_line - 1;
+                        markleftPanel = originalTextNodes[idx] || originalTextNodes[0];
+                    } else {
+                      markleftPanel = await document.querySelector(`#preview-${rowId} .original-text`);
+                    }
+                    pluralpresent = markleftPanel
+                    //pluralpresent = markleftPanel.querySelector(`.editor-panel__left .source-string__singular`);
+                    // console.debug("mark_preview: pluralpresent:", pluralpresent)
+                    //pluralText = pluralpresent.getElementsByClassName('original')[0]
                     if (pluralpresent != null) {
                         spansPlural = pluralpresent.getElementsByClassName("glossary-word")
                     }
                 }
-                else {
-                  //  console.debug("markLeftPanel:", markleftPanel)
-                  //  console.debug("preview:", preview)
-                  //  console.debug("row:", rowId)
-                  //  await remove_all_gloss(markleftPanel, preview, false, rowId);
-                }
+
                 if (singlepresent != null) {
                     spansSingular = markleftPanel.getElementsByClassName("glossary-word")
                 }
 
                 if (isPlural == true) {
                     spans = spansPlural
-                }
-                else {
+                } else {
                     spans = spansSingular
                 }
-            
+                //console.debug("spans:",spans)
                 if (spans.length > 0) {
-                    wordCount = spans.length
                     spansArray = Array.from(spans)
                     for (spancnt = 1; spancnt < (spansArray.length); spancnt++) {
                         spansArray[spancnt].setAttribute('gloss-index', spancnt);
                     }
                     glossWords = createGlossArray(spansArray, newGloss)
+                    //console.debug("glossWords:", glossWords)
                     dutchText = translation
+
                     if (isPlural == false) {
+
                         missingTranslations = await findAllMissingWords(dutchText, glossWords, locale)
-                        //console.debug("missing:",missingTranslations)
+                        // --- TEMP DIAGNOSTIC ---
+                        const t = translation.toLowerCase();
+                        glossWords.forEach(e => {
+                            const variants = (e.word || []).flatMap(w => String(w).split('/')).map(s => s.trim().toLowerCase()).filter(Boolean);
+                            //console.log('DIAG original:', e.originalWord, '| variants:', variants);
+                            //variants.forEach(v => console.log(
+                           //     ` //  "${v}"  exact=${t.split(/\W+/).includes(v)}  boundary=${new RegExp(`\\b${v}\\b`).test(t)}  substring=${t.includes(v)}`
+                          //  ));
+                        });
+                      //  console.log('DIAG translation:', JSON.stringify(t));
+                        // --- END ---
                         if (missingTranslations.length > 0) {
                             document.addEventListener("mouseover", (event) => {
                                 const tooltip = document.querySelector(".ui-tooltip");
-
                                 if (tooltip) {
-                                    tooltip.style.display = "block"; // Ensure it appears first
+                                    tooltip.style.display = "block";
                                     setTimeout(() => {
                                         if (!tooltip.matches(":hover")) {
-                                            tooltip.style.display = "none"; // Hide only if not hovered
+                                            tooltip.style.display = "none";
                                         }
-                                    }, 2000); // Adjust timing as needed
+                                    }, 2000);
                                 }
                             });
 
-                            missingTranslations.forEach(({ word, glossIndex }) => {
-                            spansArray[glossIndex].classList.add('highlight');
+                            // Use span reference directly instead of glossIndex position
+                            missingTranslations.forEach(({ word, glossIndex, span }) => {
+                                if (span) {
+                                    span.classList.add('highlight');
+                                }
                             });
-                            // To make it easy to report all records with missing keywords, we set the boolean in the first row
+
                             rawPreview = document.querySelector(`#preview-${rowId}`)
                             if (is_pte) {
                                 rowchecked = rawPreview.querySelector(".checkbox input");
-                            }
-                            else {
+                            } else {
                                 rowchecked = rawPreview.querySelector(".myCheckBox input");
                             }
                             if (is_pte) {
@@ -651,29 +686,29 @@ async function mark_preview(preview, toolTip, translation, rowId, isPlural) {
                                     }
                                 }
                             }
-                            
                         }
-                    }
-
-                    else {
+                    } else {
+                      //  console.debug("we are in plural mode looking for missing words", glossWords)
                         
+                       
                         missingTranslations = await findAllMissingWords(dutchText, glossWords, locale)
+                       // console.debug("missingTranslations:", missingTranslations)
                         if (missingTranslations.length > 0) {
-                            missingTranslations.forEach(({ word, glossIndex }) => {
-                                //spansArray[glossIndex].classList.add('highlight')
+                            missingTranslations.forEach(({ word, glossIndex, span }) => {
+                            //    console.debug("missing word:", word, "glossIndex:", glossIndex, "span:", span);
+                                // plural highlighting placeholder
+                                missingTranslations.forEach(({ word, glossIndex, span }) => {
+                                    if (span) {
+                                        span.classList.add('highlight');
+                                }
+                            });
                             });
                         }
                     }
                 }
             }
         }
-        else {
-            //console.debug("We do not have a translation!!!")
-        }
     }
-    
-
-
 }
 
 function filterMissingGlossarySpans(englishText, dutchText, glossWords, locale = 'nl') {
@@ -706,7 +741,7 @@ function filterMissingGlossarySpans(englishText, dutchText, glossWords, locale =
         }
     });
 
-    console.debug('[DEBUG] Matched glossary indices:', [...matchedIndices]);
+    //console.debug('[DEBUG] Matched glossary indices:', [...matchedIndices]);
 
     // Remove highlights for matched glossary entries
     document.querySelectorAll('.glossary-word.highlight').forEach(span => {

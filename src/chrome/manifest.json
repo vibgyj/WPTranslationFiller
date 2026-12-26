@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WordPress Translation Filler Extended",
-  "version": "3.4.98",
+  "version": "4.1.17",
   "description": "Automatically populate translations by using a selectable API",
   "content_security_policy": {
     "extension_pages": "script-src 'self' ; object-src 'self'"
@@ -20,7 +20,6 @@
         "clipboard-icon.png",
         "warning-marker.png",
         "/_metadata",
-        "wptf-deeplGloss.html",
         "wptf-mark_glossary.js",
         "wptf-options.html",
         "wptf-database.js",
@@ -33,7 +32,8 @@
         "wptf-testResults.js",
         "wptf-testResults.html",
         "wptf-testRunner.js",
-        "Changelog.txt"
+        "Changelog.txt",
+        "en-gb.json"
       ],
       "matches": [
         "https://translate.wordpress.org/*"
@@ -45,7 +45,8 @@
     "storage",
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess",
-    "declarativeNetRequestFeedback"
+    "declarativeNetRequestFeedback",
+    "downloads"
   ],
   "declarative_net_request": {
     "rule_resources": [
@@ -61,6 +62,9 @@
     "*://generativelanguage.googleapis.com/*",
     "*://agw.golinguist.com/*",
     "*://translate.wordpress.org/*",
+    "*://api.wordpress.org/*",
+    "*://profiles.wordpress.org/*",
+    "*://api.cerebras.ai/*",
     "*://api-free.deepl.com/*",
     "*://api.deepl.com/*",
     "*://api.deepseek.com/*",
@@ -72,6 +76,8 @@
     "*://127.0.0.1/*",
     "*://api.openai.com/*",
     "*://api.anthropic.com/*",
+    "*://ws-jfu0174yr92bwsnt.ap-southeast-1.maas.aliyuncs.com/*",
+    "*://dashscope-intl.aliyuncs.com/*",
     "http://*/*",
     "https://*/*"
   ],
@@ -82,17 +88,19 @@
         "https://translate.wordpress.org/*"
       ],
       "js": [
+        "wptf-inject.js",
         "wptf-functions.js",
-        "wptf-LMStudioTrans.js",
         "wptf-NLPCloudTrans.js",
+        "wptf-LMStudioTrans.js",
         "wptf-GeminiTrans.js",
         "wptf-lingvanexTrans.js",
+        "wptf-KimiTrans.js",
         "wptf-ollamaTrans.js",
         "wptf-translatio_io.js",
         "wptf-buildstats.js",
         "wptf-database.js",
-        "wptf-inject.js",
         "wptf-deeplGloss.js",
+        "wptf-groqTrans.js",
         "wptf-mark_glossary.js",
         "wptf-spellcheck.js",
         "wptf-purify.min.js",
@@ -101,20 +109,30 @@
         "jsstore.js",
         "jsstore.worker.js",
         "wptf-ClaudeTrans.js",
+        "wptf-koboldcppTrans.js",
         "wptf-openAITrans.js",
         "wptf-deeplTrans.js",
         "wptf-DeepSeekTrans.js",
         "wptf-LibreTrans.js",
-        "wptf-MistralTrans.js",
         "wptf-googleTrans.js",
         "wptf-microsoftTrans.js",
+        "wptf-MistralTrans.js",
         "wptf-commonTranslate.js",
         "jsdiff.js",
+        "wptf-checkGlossary.js",
         "wptf-importfile.js",
         "wptf-database-maintenance.js",
         "wptf-populatewithTM.js",
+        "wptf_review.js",
         "wptf-testResults.js",
         "wptf-testRunner.js",
+        "wptf_Fetch_themes.js",
+        "wptf-translatePageGroq.js",
+        "wptf-translatePageKimi.js",
+        "wptf-translatePageKoboldCPP.js",
+        "wptf-translatePageClaude.js",
+        "wptf-translatePageOpenAI.js",
+        "wptf-translatePageOpenRouter.js",
         "contentScript.js"
       ],
       "css": [

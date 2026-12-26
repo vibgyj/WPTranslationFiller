@@ -28,161 +28,184 @@ Version 3.3.95 put the below contents in your posttranslation replace at the top
 ##form:Wil u,Wilt u
 ##form:zullen u ,zullen uw 
 Version 3.3.95 the list above is necessary to convert standard translation to formal
-Version 3.3.96 When a sentence has a comma, then the conversion fo rformal is not working properly
-Version 3.3.97 When using local, and there is a plural, then the first line was populated with "notFound"
-Version 3.3.98 Fixed a problem when the original contains a crlf, the second part was no longer present in Formal
-Version 3.3.98 Fixed a problem with adding a blank after translation and replacing "je" in formal
-Version 3.3.98 Fixed a problem with wrong replacements of "%1$s", "%2$s" when there were more then one present
-Version 3.3.99 Added auto insert "Please"  -> "alstulieft" for formal if the original contains "Please" Add "##form:Please,alstublieft" to your postreplace list. or different translation if not nl_NL locale
-Version 3.4.1 Refactored bulk save, so now it does not skip records, unless it is already translated equally
-Version 3.4.2 Added a test runner for testing the conversion to formal
-Version 3.4.3 Fixed replacing ignore words into url
-Version 3.4.3 Added suppressing calls to fetch suggestions when performing bulk save
-Version 3.4.3 Improved formal conversion, when a sentence is shorter then English
-Version 3.4.4 Added a toggle to prevent closing the next editor
-Version 3.4.5 Buttons were not added when the next editor was opened
-Version 3.4.6 Deepl still did translate placeholders, so now converted to xml tags
-Version 3.4.7 Import and export of DeepL glossary now includes the locale
-Version 3.4.8 Removed wrong label from preview in plural record
-Version 3.4.9 Added population of the editor field with local DB record if no translation is present
-Version 3.4.10 Fixed word replacing regardless of it being present in an url
-Version 3.4.11 Replace function did not replace vars with chars like { }
-Version 3.4.12 Import postreplace file did no longer work
-Version 3.4.12 Moved the function to replace links
-Version 3.4.13 DeepL did not handle replacement vars like {special_var} properly
-Version 3.4.14 The database modal did not find texts containing cr/lf
-Version 3.4.15 Moved inserting "alstublieft" to third position if "het" is present in the Dutch translation
-Version 3.4.16 Added DeepSeek translation
-Version 3.4.17 Added languageio golinguist.com
-Version 3.4.18 Fixed several issues in populatewithTM
-Version 3.4.19 Fixed wrong API selection
-Version 3.4.20 Added marking found TM records
-Version 3.4.20 Added marking missing glossary words in editor when performing a copy from suggestions
-Version 3.4.21 Fixed a problem with populating plurals, wrong compaire and wrong second plural lookup
-Version 3.4.22 When a text contains two links the first link is duplicated
-Version 3.4.23 Added function to copy originals into the translation
-Version 3.4.24 Prevent local storage to disappear when updating
-Version 3.4.24 OpenAI translation caused CORS errors
-Version 3.4.24 Page translation with a wrong OpenAI key generated errors during each original
-Version 3.4.25 Modified stats function, it now shows a table and exports to CSV
-Version 3.4.26 In Firefox the stats window did not work
-Version 3.4.27 Added option to show only projects the user is PTE for within the Stats function
-Version 3.4.28 Improved DeepL translation, it now catches 429 to many requests error
-Version 3.4.28 Improved formal conversion
-Version 3.4.28 Added formal conversion into checkentry
-Version 3.4.29 Added new function to compair suggestions agains the local database
-Version 3.4.29 Added new function to find duplicates within the current translations
-Version 3.4.30 Improved indicating wrong plurals
-Version 3.4.31 Indicating duplicate records used a fixed locale, which is wrong
-Version 3.4.32 Single records not in the database but with duplicates where not marked RED
-Version 3.4.33 Moved the editor a bit so you can see the result of populateWithTM
-Version 3.4.33 Added label if there is a waiting for a current string which is the same
-Version 3.4.33 Added new OpenAI model 5.1
-Version 3.4.33 Added new API Claude for translation
-Version 3.4.34 Improved Claude translation
-Version 3.4.34 fixed an error when opening the details of a record
-Version 3.4.35 Plurals where no longer populated when pretranslated
-Version 3.4.36 Plural error when no translation was in pretrans
-Version 3.4.37 Fixed a problem with copying from suggestions when the original contains quotes
-Version 3.4.37 Added Claud selection of models
-Version 3.4.37 Improved replacing words that are in <button>..</button>
-Version 3.4.38 Added Ollama translation API
-Version 3.4.38 Added Ollama prompt
-Version 3.4.38 Fixed a typo "Compair" to "Compare" props to zenideas
-Version 3.4.39 Added text suggestions done by zenideas
-Version 3.4.39 Fixed not translating first row with TM
-Version 3.4.39 Added a retry to the Olllama fetch call
-Version 3.4.39 Added extra parameter to the body of the Ollama request "repeat_penalty": 1.1
-Version 3.4.39 Postreplace did not work with Ollama
-Version 3.4.40 Added Linvanex translation API
-Version 3.4.40 Added preventing text between code tags to be translated
-Version 3.4.40 Fixed a problem with translation with Microsoft
-Version 3.4.40 Fixed Google translation no longer working due to CORS
-Version 3.4.40 fixed Bengali translation with DeepL not working (Bengali is in Beta)
-Version 3.4.40 added language Bengali
-Version 3.4.41 Fixed error handling Google
-Version 3.4.42 Chrome refused the upload due to mentioning Google etc, so removed thatt
-Version 3.4.42 Added Gemini translation API
-Version 3.4.43 Fixed a problem with replacing blanks at the start or end of the translation
-Version 3.4.44 Fixed a problem within the replacing of converting to uppecase, URLS where altered
-Version 3.4.44 Added LMStudio as API
-Version 3.4.45 Modified labels in the options page
-Version 3.4.46 Altered the endpoints of Deepl due to new API structure
-Version 3.4.47 Improved handling of placeholders like '<x id="var1"/>', they were altered during translation
-Version 3.4.47 Modified the Firefox manifest to version, added the LMstudion js file
-Version 3.4.48 Added retries for LMstudio in background script
-Version 3.4.49 Added OpenAIWait to slow down LMstudio calls
-Version 3.4.50 Fixed a problem with not replacing "special_var" type of placeholders"
-Version 3.4.51 Fixed replacing problem with LMstudio when placeholders are present
-Version 3.4.51 Fixed issue 365 GitHub adding a period when language is Bengali
-Version 3.4.51 Fixed issue model adding extra line feeds with LMstudio
-Version 3.4.52 Fixed plural not translated properly with LMstudio
-Version 3.4.52 Added parameters to LMstudio calls like Top_p and Top_k
-Version 3.4.53 Removed quotes around the text to translate for LMstudio
-Version 3.4.54 Fixeed an issue with reverting placeholders for LMstudio
-Version 3.4.54 Added Top_P and Top_k parameters to the settings page
-Version 3.4.54 Added Top_p and Top_k as paramters to Gemini translation
-Version 3.4.55 Fixed crashing when boolean "Disable autoclose was set"
-Version 3.4.56 if autoclose is disabled, then after saving the preview did not get the checbox added
-Version 3.4.57 Added clipboard function to the errors in the editor bx
-Version 3.4.58 Checkboxes no longer working as they should do
-Version 3.4.59 Clipbord message now also shown if "save" button is used
-Version 3.4.60 myvar werd door LLmstudio alsnog vervangen!
-Version 3.4.61 made the alert window a bit wider
-Version 3.4.61 increased retry timer for LMStudio translation
-Vwrsion 3.4.62 Implemented Mistral API
-Version 3.4.62 Improved speed of translation by removing debug statements from the background.js
-Version 3.4.63 Moved checking the models for LMstudio into the higher calling functions
-Version 3.4.63 Improved the flow of translatePage
-Version 3.4.64 Added timer for LMstudio fetch into options
-Version 3.4.65 Copytoclipboard was activated sometimes
-Version 3.4.65 Incorrect message of LMStudio model missing when going into translateentry
-Version 3.4.66 Added LibrTranslate API for localhost
-Version 3.4.67 Created a new branch on Github Extended-V27
-Version 3.4.67 CopyToClipboard issue finally fixed
-Version 3.4.68 Fixed a problem with a warning that LibreTrans is not loaded
-Version 3.4.69 Under circumstances LibreTranslate did not remove placeholders properly
-Version 3.4.70 LibreTranslate translated placeholders because type "text" was used, now changed to "html"
-Version 3.4.71 Also with HTML as type it went wrong, so altered the function to replace the placeholders with unique tags, and then replace them back after translation, this way they are not altered during translation
-Version 3.4.72 Added NLP Cloud translation API
-Version 3.4.72 Pretranslate replace was on the wrong place, it is now at the beginnenof pretranslate
-Version 3.4.72 Preserve words was not working in large sentences containing URL's
-Version 3.4.73 Improved debugging by adding a boolean which can be set within the options to show the full error message instead of a generic one
-Version 3.4.74 Check-hyphen did not work properly
-Version 3.4.75 Plurals were not longer processed if they come from local database
-Version 3.4.76 Improved Ollama behavior with links
-Version 3.4.76 Improved check_start_end function so it now correctly checks the blanks at the end of the line
-Version 3.4.76 There were informal words converted to formal in the suggestions, which is wrong, so now added a check to prevent that
-Version 3.4.76 The first word in a sentence was converted to uppercase, while the original was not starting with an uppercase, so now added a check to prevent that
-Version 3.4.77 Improved replacing words in the translations, as the formal word 'alsjeblieft' and 'selecteren' were replaced on the wrong place
-Version 3.4.78 Added a toggle to revert the sentences replacement function "Ctrl+shift+ S"
-Version 3.4.78 Improved the rearragement of words in sentence
-Version 3.4.79 Added a checkbox into the editor to show that rearrangement is applied
-Version 3.4.80 The tooltip of the rearrangement checkbox was not shown properly
-Version 3.4.81 Made the rearrange checkmark static
-Version 3.4.82 Tabs werden niet goed verwerkt door de functie enforeallCaps
-Version 3.4.82 Full verbs were not replaced properly
-Version 3.4.82 Because enforceallCaps was not working properly the text "id" was replaced with "ID" which is wrong, so now added a check to prevent that
-Version 3.4.83 Fixed a problem where there was a capital set after <br/>
-Version 3.4.83 Fixed a rearrange problem where uitschakelen was added instead of inschakelen
-Version 3.4.84 Improved the rearrangement function, it now also checks for words like "Verhoog" and "verwijder" and moves them to the right place
-Version 3.4.84 Improved removing blanks after and before placeholders 
-Version 3.8.84 Improved the test runner, now it is compatible with the current functions used, and adde DeepL tests
-Version 3.8.85 Fixed an issue with newlines in Ollama transtlations
-Version 3.8.85 Fixed a problem with Claude requests limit
-Version 3.8.86 Renamed the extension within the code to "WordPress Translation Filler Extended"
-Version 3.8.87 Fixed two issues with spaces behind placeholders
-Version 3.8.87 Improved the test scripts, so they are now more stable
-Version 3.8.89 Added a test for DeepL replacing the char #
-Version 3.8.90 Fixed a problem with TM, it copied an original behind the translated text
-Version 3.8.90 Added translating only when the original is ticketed as "to be translated"
-Version 3.8.91 The checkbox was not set when the translator is not a PTE/GTE
-Version 3.8.92 translatePage was reporting to early to be finished
-Version 3.8.93 Removed ticked previews in PopulateWithTM, as they are not needed and cause confusion
-Version 3.8.93 Improved populateWithTM it was not updating the preview correctly
-Version 3.8.95 Added a dropdown list for languages in the options page
-Version 3.8.96 When no records were selected and confirming to select all, then the "select all" was not working
-Version 3.8.96 Copy original did not wait for the answer given in the message box
-Version 3.8.97 Copy to local did refresh the page, causing suggested translations with TM to disappear, now it does not refresh the page
-Version 3.8.98 Added id indonesian language
-Version 3.8.98 Added translation files
+Version 3.5.10 Fixed a problem with loading the translations. There were two checkLocale functions, and the wrong one was called, which caused the translations to not load properly
+Version 3.5.11 Added backup and restore of the settings
+Version 3.5.12 Added check on hyphens in checkpage
+Version 3.5.12 Added find new original for user with favorites especially for translators who have a lot of projects, this way they can easily find new originals that need translation
+Version 3.5.13 Added rules to the Firefox manifest to allow the extension to access the profile page
+Version 3.5.14 Added debug info when translating with ollama locally
+Version 3.5.15 Fixed wrong locale indication when in 'dev' searching for new originals
+Version 3.5.15 fixed showing English texts in the UI, previous fix was removed from wptf_FetchThemes, and added to the correct place in the code
+Version 3.5.16 fixed a problem with handling the glossary, because wptf-inject was removed from the manifest, the glossary was not working properly, now added a new function to fetch the glossary from the local storage and use it in the translation functions
+Version 3.5.17 Fixed a problem with ollama local and translating a plural
+Version 3.5.17 Added new field to find projects with zero translations
+Version 3.5.18 Added openRouter as API for translation
+Version 3.5.19 Improved glossary and prompt behavior for openAI, LMstudio, and Ollama, they were not using the glossary and prompt properly, now added a function to fetch the glossary and prompt from the local storage and use it in the translation functions
+Version 3.5.19 Added new function to check start and end of the string for spaces, exclamation marks, question marks
+Version 3.5.20 Added groq API for translation with divers models
+Version 3.5.21 Added js entry for groq into manifest for Firefox
+Version 3.5.22 Fixed a problem with showing the iMap for missing placeholders
+Version 3.5.22 Fixed a problem where the missing placeholders check was checking the text "No suggestions"
+Version 3.5.22 Fixed translation with groq no stopping on error 429
+Version 3.5.23 Added missing texts in the settings page
+Version 3.5.24 Added new method to translate with groq using batch translation, this way it can handle more texts at once and be faster, also added a check for the batch size to avoid sending too many texts at once
+Version 3.5.25 Fixed a problem with translateEntry
+Version 3.5.26 Fixed glossary handling in both line by line and batch translation with groq, there was a problem with the glossary not being applied properly
+Version 3.5.27 added plural handling for groq translation
+Version 3.5.28 Modified the prompt and handling of the data sent to groq, removed the line numbering, added that into the ID
+Version 3.5.29 Improved marking missing glossaries
+Version 3.5.30 Fixed not marking "website" as missing glossary because of the "site" in it, now it checks for the whole word instead of just part of it
+Version 3.5.30 Fixed a problem with wrong formal conversion
+Version 3.5.31 Modified the function findallmissingglossary to check for the whole word instead of just part of it, this way it won't mark words as missing glossary if they contain a glossary word but are not the same
+Version 3.5.32 Added new function to find projects you are PTE for, this way you can easily find projects where you can help with translations
+Version 3.5.33 Removed the checkmark when using the save button on the translation page after clicking the save button
+Version 3.5.34 Separated the openAI review function
+Version 3.5.35 Fixed replacing words between brackets and curly brackets, there was a problem with the regex that was used to replace the words, now it uses a different regex that should work better
+Version 3.5.36 Fixed translateEntry for Claude 
+Version 3.5.37 reworked contentScript.js
+Version 3.5.37 Fixed a problem with upload the export file from the glossary
+Version 3.5.38 When entering the editor of a plural with pretranslated singular, the second line was not populated
+Version 3.5.39 the variable formal got the wrong value due to setting it with "var formal"
+Version 3.5.39 Fixed a problem with leaving newline out of the translation
+Version 3.5.40 Selection of the translator did no longer alter the value after saving
+Version 3.5.41 Improved Groq glossary handling
+Version 3.5.41 openRouter fallback implemented
+Version 3.5.41 Altered the line by line translation from OpenRouter into batch translation, this way it can handle more texts at once and be faster, also added a check for the batch size to avoid sending too many texts at once
+Version 3.5.42 Added review function for OpenRouter
+Version 3.5.43 Claude models added, and call to the API improved to handle the temperature parameter, which is removed in newer models
+Version 3.5.43 fixed a problem where postreplacement was replacing php for PHP after the filename
+Version 3.5.43 Fixed a problem within the DeepL glossary not showing spaces before and after the glossary word, this was caused by the regex that was used to replace the glossary words, now it uses a different regex that should work better
+Version 3.5.43 marked original glossary word if it has spaces before or after it
+Version 3.5.44 Added koboldcpp API
+Version 3.5.45 Fixed a problem not marking the glossary word in the preview
+Version 3.5.46 KoboldCpp review function added
+Version 3.5.47 Do not set checkboxes when it is a rejected or current preview is
+Version 3.5.47 Marked a preview as 'current' when is saved with the save button of the preview
+Version 3.5.47 Fixed a problem when translating with KoboldCpp, where translatepage did not stop if local was not started
+Version 3.5.47 improved formal handling, sometimes 'uw' was used instead of 'u', now it checks if the word is at the start of a sentence, and if so, it uses 'U' instead of 'Uw'
+Version 3.5.48 Copying formal to default caused "Je" to be written with a capital J, now it checks if the word is at the start of a sentence, and if so, it uses "Je" instead of "je"
+Version 3.5.48 Default to Formal went wrong again if there ar sequences of you and your. The were replaced in the wrong order
+Version 3.5.49 Modified the call to groq, so no reasoning is used
+Version 3.5.49 Modified building the list of available models for groq, now it checks if the model is available for the user, and if not, it will not be added to the list of available models
+Version 3.5.50 Fixed adding an extra question mark when the original had already a question mark
+Version 3.5.50 Improved groq page translation as it hits the rate limit, now it will wait for 5 seconds and try again, this way it can handle more texts at once and be faster, also added a check for the batch size to avoid sending too many texts at once
+Version 3.5.50 When a local translation is present, and you are working in Formal translation, then when entering the editor, the formal adding of "alstublieft" was not done, now it checks if the translation is local, and if so, it will add "alstublieft"
+Version 3.5.51 Fixed a problem with uploadin the glossary to Deepl Free and Pro accounts
+Version 3.5.52 Added top_k and top_p parameters to the groq API call, this way you can control the randomness of the output
+Version 3.5.52 added replacing capitals after a semicolon when checking a page
+Version 3.5.53 Fixed again an issue with converting from default to formal, when a sentence had a comma inside it
+Version 3.5.54 Fixe a problem with translating text between <code> tags, it was translated, now it will not be translated
+Version 3.5.55 Fixed problems with checkpage, hanging and replaced words are not marked in the translation
+Version 3.5.56 Fixed another problem with showing the results in checkpage, the list was not build properly, and the count was wrong
+Version 3.5.57 Removed obsolete groq models
+Version 3.5.58 Improved groq model handling
+Version 3.5.59 Added Kimi API for translation
+Version 3.5.60 Improved models from openRouter, Gemini, and translatePage for Kimi
+Version 3.5.61 KoboldCPP did not populate plural lines due to a wrong var
+Version 3.5.61 Added context to KoboldCPP requests
+Version 3.5.61 Added new model for Ollama Kimi-k3:cloud
+Version 3.5.62 Improved month/day handling, now they are converted to lowercase only for locale nl and nl-be
+Version 3.5.63 Added Cerebras API for translation
+Version 3.5.64 FireFox throws a CORS error when usung Cerebras. So I added the URL into the manifest
+Version 3.5.65 Added buttons into the setup script to load and save the various prompts
+Version 3.5.66 modified the savebutton in options.js to always ask for the folder to save the prompts, this way it will always be saved in the correct folder
+Version 3.5.67 Modified Microsoft translation to handle glossary per line
+Version 3.5.68 Added Lara API for translation
+Version 3.5.68 Moved the API selector to the top of the options page
+Version 3.5.68 Moved the language selector to the top of the options page
+Version 3.5.68 Fixed a wrong call to populatewith local
+Version 3.5.68 Fixed adding special chars when translating for Russia and Ukraine, now it will not add special chars for these locales
+Version 3.5.69 Retranslated the options page
+Version 3.5.69 Added a function to remove chevrons for Russia an Ukraine, this way it will not add special chars for these locales
+Version 3.5.70 Added function for Dutch to check if it is a week name or day name, if so then it will be onverted to lowercase
+Version 3.5.71 Added Alibaba API for translation
+Version 3.5.71 When a fuzzy plural was present then the second line of the preview for the plural was not populated, now it will be populated with the fuzzy translation
+Version 3.5.72 The backup of localStorage did not contain all keys, as there were some new keys added
+Version 3.5.72 With Cerebras activated a plural translation went wrong due to a wrong var name
+Version 3.5.73 Rearranged the key fields in the setup page alfabethically, this way it is easier to find the key you are looking for\
+Version 3.5.73 Retranslated the options page for Russian and Ukrainian
+Version 3.5.74 When in single translation a translation was copied from TM, then formal was not recognised, causing wrong marking of words
+Version 3.5.75 Added new function to check if there are missing glossary words in the page checked
+Version 3.5.76 Moved storage of the glossary into indexedDB
+Version 3.5.78 Added code to remove old glossary and glossary1 contents from localStorage
+Version 3.5.77 Fixed a problem with marking glossary words which were OK such as 'Search'
+Version 3.5.77 Removed old glossary code
+Version 3.5.78 DeepL plurals was not working due to a missing var DeepLWait
+Version 3.5.78 When running local translation the plural lines were not populated, now it will populate the plural lines with the local translation
+Version 3.5.78 When performing checkGlossary words are missed out due to a combination of words
+Version 3.5.78 Added marking of missing glossary words in the checkGlossary function
+Version 3.5.79 Added waiting for progressbar to finish before starting with checkGlossary, this way it will not start before the progressbar is finished
+Version 3.5.80 Cerebras/openAI did not apply the glossary properly, now it will apply the glossary properly in page translation
+Version 3.5.81 Glossary check dit not find combined words, now it will find combined words as well
+Version 3.5.81 Saving options did fail due to code left behind after converting the glossary into indexDB
+Version 3.5.82 Reformatting sentences limited to 6 words, otherwise the sentence is wrong
+Version 3.5.83 Fixed a problem with marking wrong glossary words within plurals, and with plural words
+Version 3.8.84 Added loading the glossary also into the DeepL glossary list
+Version 3.5.84 Modified the sequence of prompt selection in the options page.
+Version 3.5.84 improved bulksave behavior.
+Version 3.5.84 improved DeepSeek translation.
+Version 3.5.85 Moved post and pre into vars with locale
+Version 3.5.86 Plural preview was not populated anymore
+Version 3.5.87 Fixed a warning for securety about deeplglossary.html in Firefox upload
+Version 3.5.88 Fixed review of translations, it was no longer working as intended
+Version 3.5.89 Fixed security warnings for Firefox when uploading new version
+Version 3.5.90 Fixed security warnings for Firefox when uploading new version
+Version 3.5.91 Fixed security warnings for Firefox when uploading new version
+Version 3.5.92 Untranslated plurals gave an error, as the selecion of the preview was wrong
+Version 3.5.93 Added new models for openRouter and openAI, and removed old models
+Version 3.5.93 Fixed replacing words in a link
+Version 3.5.94 Added Hungarian translation
+Version 3.5.95 Added function to check for changes requested
+Version 3.5.95 Fixed marking words in the preview when it is the project name, now it will not mark the project name as a glossary word
+Version 3.5.95 Added option to only delete records within checkglossary
+Version 3.5.96 Improved placing of the Site title
+Version 3.5.96 Translation with groq did not replace var_0 back
+Version 3.5.97 Added Belgium as a locale for Dutch into option selector, this way it will use the correct spelling and grammar for Belgium
+Version 3.5.98 Plural 2 was not populated when translating fuzzy
+Version 3.5.98 openRouter page translation did not apply the glossary properly, now it will apply the glossary properly in page translation
+Version 3.5.98 Wrong savebutton text when preview is changes requested
+Version 3.5.98 Fixed a problem with the glossary, when a glossary word was part of another word, it was not marked as a glossary word, now it will mark the glossary word even if it is part of another word
+Version 3.5.99 Meta API added for translation
+Version 3.6.1 Added a check if there is a new glossary entry present
+Version 3.6.2 Improved changes requested handling, it can now be done with bulk reject, so only one mail to the translator is sent instead of one mail per entry
+Version 3.6.3 Improved Meta API request handling
+Version 3.6.3 Added prompt for Meta
+Version 3.6.3 Improved openAI prompt to handle Formal better
+Version 3.6.3 openRouter does now also work with meta/muse-ember, and it will use the reasoning and verbosity settings for this model
+Version 3.6.3 Probem solved whith removing capitals from words that start with more then one capital
+Version 3.6.4 Improved check_hyphen to not replace the long dash
+Version 4.1.1 Increased the version number due to an incorrect version number in the previous version
+Version 4.1.2 Added feature to reject rows without comment. It is present within the modal as well as extra button on the translation page
+Version 4.1.3 Improved the feature to check for glossary words
+Version 4.1.3 Added formal check of the glossary if it is modified
+Version 4.1.4 Fixed the problem that within the first line the text of the second line was added
+Version 4.1.5 Fixed check_hyphen function which created a double space when a hyphen was present
+Version 4.1.5 Fixed problem with adding the reject all button outside of the project.
+Version 4.1.5 fixed a problem with marking record which have "No suggestions" as translation
+Version 4.1.5 Improved qroq handling of var not being replaced back to original text
+Version 4.1.5 Fixed regex issues not handling vars properly
+Version 4.1.5 Fixed Google translation not working anymore
+Version 4.1.5 Fixed openAi not replacing the vars back properly
+Version 4.1.5 Fixed translation issue with Cerebras
+Version 4.1.6 Fixed various API translation issues
+Version 4.1.7 Fixed a problem with a local plural when translating with groq, the var prereplace was not popultated
+Version 4.1.7 Fixed populateWithLocal was no longer working due to missing parameters, now it will work again
+Version 4.1.7 Added missing glossary messages after starting the extension. The message is now translated
+Version 4.1.8 Fixed a styling problem if the glossary was not loaded
+Version 4.1.9 Screen format changing did not work properly, now it will change the screen format properly
+Version 4.1.10 Added new parameter to suppress validation, this way you can disable validation if you want to
+Version 4.1.10 Improved the speed of pagevalidation
+Version 4.1.11 Fixed a problem with the checkGlossary function, it was not checking 'sitbeheer', now it will check the whole word
+Version 4.1.11 Fixed not replacing Codevarxx
+Version 4.1.11 Fixed false positives
+Version 4.1.11 Fixed review of translations, it was no longer working as intended
+Version 4.1.12 Fixed formal conversion in checkpage, it was not converting properly, now it will convert properly
+Version 4.1.12 Improved the function checkGlossary, it was not checking the whole word, now it will check the whole word
+Version 4.1.13 Fixed a problem where the first letter of BTW was converted to lowercase, now it will not convert the first letter of BTW to lowercase
+Version 4.1.13 Moved review code to wptf_review.js, this way it can be used in other scripts as well
+Version 4.1.13 Improved validatepage, it was to slow
+Version 4.1.14 Improved bulksave handling, it now does not open the editor anymore, this way it will be faster
+Version 4.1.15 Also improved the single save handling, it now does not open the editor anymore, this way it will be faster
+Version 4.1.16 Now added checking licences for API's, it will give the results on screen
+Version 4.1.16 Added new option texts into the language files, this way it can be translated into other languages
+Version 4.1.17 Bumped the version number to 4.1.17 as the manifest.json was not updated properly in the previous version

@@ -1,4 +1,11 @@
-﻿/* checkmark span */
+﻿/*.translation-editor-topbar__buttons {
+    display: none !important;
+}
+.translation-editor-topbar__inner {
+        display: none !important;
+}*/
+
+/* checkmark span */
 /* Zorg dat checkmark positionering context heeft */
 /* Checkmark badge */
 .panel-header .checkmark {
@@ -124,17 +131,7 @@ mymarker {
 /*.gp-content {
     max-width:1300px !important;
 } */
-/* If Wordpress team decides to change the title position, this can be removed*/
-@media screen and (min-width: 1200 AND (max-width:1500)) {
-    .site-title {
-        margin-left: 0px !important;
-    }
-}
-@media screen and (min-width: 1500 AND (max-width:2000)) {
-    .site-title {
-        margin-left: -60px !important;
-    }
-}
+
 .status-nosuggestions {
     background-color: #F9F7E5;
 }
@@ -144,7 +141,7 @@ mymarker {
     text-align: right;
     border-bottom: 1px solid;
     border-color: #72777c;
-    top: 132px;
+    top: 120px;
 }
 
 .indeterminate-progress-bar {
@@ -162,29 +159,27 @@ mymarker {
 
 
 .indeterminate-progress-bar__progress {
-    /* Color */
     background-color: #3b82f6;
-    /* Rounded border */
     border-radius: 9999px;
-    /* Absolute position */
     position: absolute;
-    bottom: 0;
     top: 0;
+    bottom: 0;
+    left: 0;
     width: 50%;
-    /* Move the bar infinitely */
-    animation: indeterminate 2s infinite;
-    animation-name: indeterminate-progress-bar;
+    animation: indeterminate-progress-bar 2s infinite linear;
+    will-change: transform;
 }
-
 
 @keyframes indeterminate-progress-bar {
     from {
-        left: -50%;
+        transform: translateX(-100%);
     }
-
+    /* one own-width left of the track */
     to {
-        left: 100%;
+        transform: translateX(200%);
     }
+    /* fully out the right side */
+
 }
 
 #DeepLmodalOverlay {
@@ -340,6 +335,7 @@ mymarker {
 }
 
 .wptfNavBarCont .translation-filler-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -351,7 +347,7 @@ mymarker {
 }
 
 .wptfNavBarCont .translation-filler-button::before {
-      content: '\f326';
+  
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -430,6 +426,7 @@ mymarker {
 
 
 .wptfNavBarCont .selectAll-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -440,6 +437,7 @@ mymarker {
     border-radius: 5px !important;
 }
 .wptfNavBarCont .local-trans-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -451,7 +449,6 @@ mymarker {
 }
 
 .wptfNavBarCont .local-trans-button::before {
-      content: '\f326';
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -505,6 +502,7 @@ mymarker {
 
 
 .wptfNavBarCont .compair-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -520,7 +518,6 @@ mymarker {
     }
 
     .wptfNavBarCont .compair-button::before {
-        content: '\f326';
         -webkit-font-smoothing: antialiased;
         display: inline-block;
         font: normal 20px/1 'dashicons';
@@ -572,6 +569,7 @@ mymarker {
 
 
 .wptfNavBarCont .check_translation-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -587,7 +585,6 @@ mymarker {
 }
 
 .wptfNavBarCont .check_translation-button::before {
-      content: '\f326';
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -637,7 +634,142 @@ mymarker {
         border-radius: 5px !important;
 }
 
+.wptfNavBarCont .check_translation-button {
+    font-size: 0.875em !important;
+    background: blue;
+    color: white !important;
+    padding: 5px 5px 5px 5px;
+    margin-left: 2px;
+    margin-right: 2px;
+    border: 2px solid !important;
+    border-color: grey !important;
+    border-radius: 5px !important;
+}
+
+.wptfNavBarCont .check_translation-button.ready {
+      background: green;
+}
+
+.wptfNavBarCont .check_translation-button::before {
+      -webkit-font-smoothing: antialiased;
+      display: inline-block;
+      font: normal 20px/1 'dashicons';
+      vertical-align: middle;
+      width: 28px;
+}
+
+.wptfNavBarCont .check_translation-button:hover {
+      background: darkgray !important;
+}
+
+.wptfNavBarCont .check_translation-button.started {
+        content: "";
+        display: inline-block;
+        margin: auto;
+        border: 4px solid transparent;
+        border-top-color: #ffffff;
+        border-radius: 50%;
+        animation: blink-background 1s ease-in-out infinite;
+}
+
+
+.wptfNavBarCont .check_translation-button.restarted {
+        content: "";
+        display: inline-block;
+        margin: auto;
+        border: 4px solid transparent;
+        border-top-color: #ffffff;
+        border-radius: 50%;
+        background-color: blue;
+        animation: blink-background 1s ease-in-out infinite;
+}
+
+.wptfNavBarCont .check_translation-button.after_error {
+      animation: none;
+      background: red;
+}
+
+.wptfNavBarCont .check_translation-button.ready {
+        animation: none !important;
+        color: white !important;
+        padding: 5px 5px 5px 5px;
+        margin-left: 2px;
+        margin-right: 2px;
+        border: 2px solid !important;
+        border-color: grey !important;
+        border-radius: 5px !important;
+}
+
+
+.wptfNavBarCont .check_glossary-button {
+    font-size: 0.875em !important;
+    background: blue;
+    color: white !important;
+    padding: 5px 5px 5px 5px;
+    margin-left: 2px;
+    margin-right: 2px;
+    border: 2px solid !important;
+    border-color: grey !important;
+    border-radius: 5px !important;
+}
+
+.wptfNavBarCont .check_glossary-button.ready {
+    background: green;
+}
+
+.wptfNavBarCont .check_glossary-button::before {
+    -webkit-font-smoothing: antialiased;
+    display: inline-block;
+    font: normal 20px/1 'dashicons';
+    vertical-align: middle;
+    width: 28px;
+}
+
+.wptfNavBarCont .check_glossary-button:hover {
+    background: darkgray !important;
+}
+
+.wptfNavBarCont .check_glossary-button.started {
+    content: "";
+    display: inline-block;
+    margin: auto;
+    border: 4px solid transparent;
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: blink-background 1s ease-in-out infinite;
+}
+
+
+.wptfNavBarCont .check_glossary-button.restarted {
+    content: "";
+    display: inline-block;
+    margin: auto;
+    border: 4px solid transparent;
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    background-color: blue;
+    animation: blink-background 1s ease-in-out infinite;
+}
+
+.wptfNavBarCont .check_glossary-button.after_error {
+    animation: none;
+    background: red;
+}
+
+.wptfNavBarCont .check_glossary-button.ready {
+    animation: none !important;
+    color: white !important;
+    padding: 5px 5px 5px 5px;
+    margin-left: 2px;
+    margin-right: 2px;
+    border: 2px solid !important;
+    border-color: grey !important;
+    border-radius: 5px !important;
+}
+
+
 .wptfNavBarCont .tm-trans-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -653,7 +785,6 @@ mymarker {
 }
 
 .wptfNavBarCont .tm-trans-button::before {
-      content: '\f326';
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -704,6 +835,7 @@ mymarker {
 }
 
 .wptfNavBarCont .impLoc-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -719,7 +851,6 @@ mymarker {
 }
 
 .wptfNavBarCont .impLoc-button::before {
-      content: '\f326';
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -770,6 +901,7 @@ mymarker {
 }
 
 .wptfNavBarCont .import_translation-button {
+    font-size: 0.875em !important;
     background: darkcyan;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -785,7 +917,6 @@ mymarker {
 }
     
 .wptfNavBarCont .import_translation-button::before {
-      content: '\f326';
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -794,6 +925,7 @@ mymarker {
 }
 
 .wptfNavBarCont .export_translation-button {
+    font-size: 0.875em !important;
     background: darkcyan;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -805,6 +937,7 @@ mymarker {
 }
 
 .wptfNavBarCont .export_translation-po-button {
+    font-size: 0.875em !important;
     background: darkcyan;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -815,7 +948,6 @@ mymarker {
     border-radius: 5px !important;
 }
 .wptfNavBarCont .export_translation-button::before {
-      content: '\f326';
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -827,6 +959,7 @@ mymarker {
 }
 
 .wptfNavBarCont .convLoc-button {
+    font-size: 0.875em !important;
     background: darkgreen;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -838,6 +971,8 @@ mymarker {
 }
 
 .wptfNavBarCont .save_tolocal-button {
+    font-size: 0.875em !important;
+    font-size: 0.875em !important;
     background: darkgreen;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -848,6 +983,7 @@ mymarker {
     border-radius: 5px !important;
 }
 .wptfNavBarCont .bulksave-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -859,6 +995,7 @@ mymarker {
 }
 
 .wptfNavBarCont .copy_org-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -869,7 +1006,25 @@ mymarker {
     border-radius: 5px !important;
 }
 
+.wptfNavBarCont .fetchnew-button {
+    font-size: 0.875em !important;
+    background: blue;
+    color: white !important;
+    padding: 5px 5px 5px 5px;
+    margin-left: 2px;
+    margin-right: 2px;
+    border: 2px solid !important;
+    border-color: grey !important;
+    border-radius: 5px !important;
+}
+
+.wptfNavBarCont .fetchnew-button:hover {
+    background: darkgray !important;
+}
+
+
 .wptfNavBarCont .tm-trans-button.foreighn {
+    font-size: 0.875em !important;
     background: grey;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -881,6 +1036,7 @@ mymarker {
 }
 
 .wptfNavBarCont .stats-button {
+    font-size: 0.875em !important;
     background: blue;
     color: white !important;
     padding: 5px 5px 5px 5px;
@@ -892,7 +1048,6 @@ mymarker {
 }
 
 .wptfNavBarCont .stats-button::before {
-      content: '\f326';
       -webkit-font-smoothing: antialiased;
       display: inline-block;
       font: normal 20px/1 'dashicons';
@@ -926,7 +1081,8 @@ mymarker {
     font-size: 0.875em !important;
 }
 
-    .paging .Find-Dup-button {
+.paging .Find-Dup-button {
+        font-size: 0.875em !important;
         background: blue;
         color: white !important;
         margin-left: 2px;
@@ -935,17 +1091,19 @@ mymarker {
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
- 
+}
 
-    .paging .Find-Dup-button:hover {
+
+.paging .Find-Dup-button:hover {
+            font-size: 0.875em !important;
             background: darkgray !important;
-        }
+}
 
-   
+
 
 
 .paging .UpperCase-button.uppercase {
+        font-size: 0.875em !important;
         background: green;
         color: white !important;
         margin-left: 2px;
@@ -954,9 +1112,10 @@ mymarker {
         border-color: grey !important;
         border-radius: 5px !important;
         /*z-index :0 !important;*/
-}
+    }
 
 .paging .UpperCase-button {
+        font-size: 0.875em !important;
         background: white;
         color: black !important;
         margin-left: 2px;
@@ -971,7 +1130,8 @@ mymarker {
     z-index:0;
 }
 
-    .paging .LoadGloss-button-red {
+.paging .LoadGloss-button-red {
+        font-size: 0.875em !important;
         background: red;
         color: white !important;
         margin-left: 2px;
@@ -979,9 +1139,10 @@ mymarker {
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
+}
 
-    .paging .LoadGloss-button-green {
+.paging .LoadGloss-button-green {
+        font-size: 0.875em !important;
         background: green;
         color: white !important;
         margin-left: 2px;
@@ -989,9 +1150,10 @@ mymarker {
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
+}
 
-   .paging .Switch-Gloss-button {
+.paging .Switch-Gloss-button {
+        font-size: 0.875em !important;
         background: green;
         margin-left: 2px;
         margin-right: 2px;
@@ -999,15 +1161,17 @@ mymarker {
         border-color: grey !important;
         border-radius: 5px !important;
     }
-    .paging .tm-disable-button {
+.paging .tm-disable-button {
+        font-size: 0.875em !important;
         background: green;
         margin-left: 2px;
         margin-right: 2px;
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
-    .paging .DispClipboard-button {
+}
+.paging .DispClipboard-button {
+        font-size: 0.875em !important;
         background: green;
         color: white !important;
         margin-left: 2px;
@@ -1015,27 +1179,30 @@ mymarker {
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
+}
 
-    .paging .DispCount-button {
+.paging .DispCount-button {
+        font-size: 0.875em !important;
         background: white;
         margin-left: 2px;
         margin-right: 2px;
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
+}
 
-    .paging .Switch-TM-button {
+.paging .Switch-TM-button {
+        font-size: 0.875em !important;
         background: green;
         margin-left: 2px;
         margin-right: 2px;
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
+}
 
-    .paging .menu-item-wptf_wiki {
+.paging .menu-item-wptf_wiki {
+        font-size: 0.875em !important;
         background: blue;
         color: white !important;
         margin-left: 2px;
@@ -1044,23 +1211,24 @@ mymarker {
         border: 2px solid !important;
         border-color: grey !important;
         border-radius: 5px !important;
-    }
+}
 /* below function can to be removed if GlotPress has improved the behavior of the edit screen*/
 .panel-header__bubble {
     padding: 1px 1px !important;
 }
 
 .translation-entry-my-button {
-    content: '\f326';
     width: auto;
     height: 22px !important;
-    padding: 4px !important;
+    padding: 2px !important;
     background-color: blue;
     color: white;
     border: 2px solid !important;
     border-color: grey !important;
     border-radius: 5px !important;
     margin: 0.2em !important;
+    position: relative;
+    top: 6px; /* verplaats de knop 6px naar beneden */
 }
 
 .translation-entry-my-button:focus {
@@ -1073,7 +1241,6 @@ mymarker {
 }
 
 .translation-entry-my-button::before {
-    content: '\f326';
     -webkit-font-smoothing: antialiased;
     display: inline-block;
     font: normal 20px/1 'dashicons';
@@ -1154,13 +1321,15 @@ mymarker {
 .localcase-entry-my-button {
     width: auto;
     height: 22px !important;
-    padding: 4px !important;
+    padding: 2px !important;
     background-color: blue;
     color: white;
     border: 2px solid !important;
     border-color: grey !important;
     border-radius: 5px !important;
     margin: 0.2em !important;
+    position: relative;
+    top: 6px; /* verplaats de knop 6px naar beneden */
 }
 
 .localcase-entry-my-button:focus {
@@ -1173,7 +1342,6 @@ mymarker {
 }
 
 .localcase-entry-my-button::before {
-        content: '\f326';
         -webkit-font-smoothing: antialiased;
         display: inline-block;
         font: normal 20px/1 'dashicons';
@@ -1185,13 +1353,15 @@ mymarker {
 .addtranslation-entry-my-button {
     width: auto;
     height: 22px !important;
-    padding: 4px !important;
+    padding: 2px !important;
     background-color: blue;
     color: white;
     border: 2px solid !important;
     border-color: grey !important;
     border-radius: 5px !important;
     margin: 0.2em !important;
+    position: relative;
+    top: 6px; /* verplaats de knop 6px naar beneden */
 }
 
 .addtranslation-entry-my-button:focus {
@@ -1204,7 +1374,6 @@ mymarker {
 }
 
 .addtranslation-entry-my-button::before {
-        content: '\f326';
         -webkit-font-smoothing: antialiased;
         display: inline-block;
         font: normal 20px/1 'dashicons';
@@ -1219,13 +1388,15 @@ mymarker {
 .checktranslation-entry-my-button {
     width: auto;
     height: 22px !important;
-    padding: 4px !important;
+    padding: 2px !important;
     background-color: blue;
     color: white;
     border: 2px solid !important;
     border-color: grey !important;
     border-radius: 5px !important;
     margin: 0.2em !important;
+    position: relative;
+    top: 6px; /* verplaats de knop 6px naar beneden */
 }
 
     .checktranslation-entry-my-button:focus {
@@ -1238,7 +1409,6 @@ mymarker {
     }
 
     .checktranslation-entry-my-button::before {
-        content: '\f326';
         -webkit-font-smoothing: antialiased;
         display: inline-block;
         font: normal 20px/1 'dashicons';
@@ -1253,7 +1423,7 @@ mymarker {
 
 .translocal-entry-missing-button {
     width: auto;
-    height: 22px !important;
+    height: 18px !important;
     padding: 4px !important;
     background: darkcyan;
     color: white;
@@ -1261,11 +1431,12 @@ mymarker {
     border-color: grey !important;
     border-radius: 5px !important;
     margin: 0.2em !important;
+    margin-left: 8px;
 }
 
 .translocal-entry-local-button {
     width: auto;
-    height: 22px !important;
+    height: 18px !important;
     padding: 4px !important;
     background: darkcyan;
     color: white;
@@ -1273,6 +1444,7 @@ mymarker {
     border-color: grey !important;
     border-radius: 5px !important;
     margin: 0.2em !important;
+    margin-left: 8px;
 }
 
 .my-translocal-entry-local-button {
@@ -1401,17 +1573,27 @@ table.translations tr.row_filler_status {
     text-align: right;
     display:none;
 }
-table.translations th.priority, table.translations td.priority {
-    padding: 0px !important;
-    width: 6% !important;
+/* was: table.translations th.priority, table.translations td.priority { */
+#translations > thead th.gp-column-priority,
+#translations > tbody > tr > td.priority {
     display: table-cell !important;
-    font-size: 15px !important;
+    width: 5.5em !important;
+    min-width: 5.5em !important;
+    max-width: 6em !important;
+    padding: 0.25em !important;
     text-align: center !important;
     line-height: 1.6 !important;
-    padding: 0.5em !important;
-    /* vertical-align: middle !important; */
     font-weight: 700 !important;
+    font-size: 14px !important;
     color: #fff !important;
+}
+
+/* Koptekst mag de kolom niet breder maken */
+#translations > thead th.gp-column-priority {
+    font-size: 12px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 table.translations .gp-column-priority {
@@ -1450,10 +1632,6 @@ table.translations td.priority {
     position: center !important;
 } */
 
-
-.site-header .site-branding {
-    max-width: 1400px !important;
-}
 
 /* tr.editor { */
  /*  scroll-margin-top: 90px !important; */
@@ -2137,10 +2315,11 @@ span.text-line-counter{
 }
 
 /*/After Glotpress has improved remove this header change*/
-.site-header {
-    padding-top:32px !important;
+.site-header .site-branding {
+    max-width: 1600px !important;
+    padding-top: 32px !important;
 }
-     
+
 /*After Glotpress has improved remove this header change 
 .wp-block-group.global-header {
     position: relative !important;
@@ -2176,3 +2355,27 @@ span.text-line-counter{
   /*  flex: 0 0 19rem !important; */
   /*  min-width: 1%; */
 /*}*/
+/* Beheer glossary table lives in #DeepLmodal; the <table> has no id/class */
+#DeepLmodal table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+}
+
+/* Kill the inline white-space:pre so long entries wrap instead of
+   stretching the table past the modal */
+#recordsTableBody td,
+#DeepLmodal thead th {
+    white-space: normal !important;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+
+    /* Keep the action column tight and the button on one line —
+   this pulls Verwijderen back next to the translation */
+    #recordsTableBody td:nth-child(4) {
+        width: 1%;
+        white-space: nowrap !important;
+        text-align: center;
+    }
