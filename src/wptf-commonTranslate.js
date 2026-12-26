@@ -12,7 +12,7 @@ let replaceVerb = [];
 let replacePreVerb = [];
 // 06-05-2021 PSS These vars can probably removed after testing
 //let youPlaceholderMap = {}; // Will store mapping like { __YOU_0__: "you", __YOUR_0__: "your" }
-const placeholderTagMap = {};  
+const placeholderTagMap = {};
 let originalReplaceCounter = 0;
 let placeholderMap = {}
 
@@ -64,7 +64,7 @@ function setPreTranslationReplace(preTranslationReplace) {
 function setPostTranslationReplace(postTranslationReplace, formal) {
     // PSS 21-07-2022 Currently when using formal, the translation is still default #225
     //console.debug("in setpost:",postTranslationReplace)
-    
+
     replaceVerb = [];
     if (postTranslationReplace != undefined) {
         let lines = postTranslationReplace.split("\n");
@@ -87,7 +87,7 @@ function setPostTranslationReplace(postTranslationReplace, formal) {
 }
 
 
- 
+
 
 // Stores used to restore the originals after translation.
 // placeholderMap and spaceMap are assumed to be declared elsewhere in your file, as before.
@@ -96,7 +96,7 @@ let linkStore = [];      // linkvar1 / XXX1 / {linkvar1} -> linkStore[0], ...
 let specialCharMap = {}; // "special_var1" -> original character(s), "YYY1" -> ...
 
 // Placeholder regex shared by lingvanex, groq, Ollama and LMstudio
-                             
+
 const INLINE_PLACEHOLDER_REGEX = /%(\d{1,2})?\$?[sdl]{1}|&#\d{1,4};|&#x\d{1,4};|&\w{2,6};|%\w*%/gi;
 
 // Replaces every match in one pass, so each match is replaced exactly where it was found.
@@ -138,7 +138,7 @@ async function preProcessOriginal(original, preverbs, translator) {
         linkStore = [];
         original = replaceWithTokens(original, linkRegex, (n) => `linkvar${n + 1}`,
             (token, match) => linkStore.push(match));
-            //console.debug("preProcessOriginal openRouter after link protection:", original)
+        //console.debug("preProcessOriginal openRouter after link protection:", original)
     }
 
     // 4. Shared step: special characters for every translator NOT in this list
@@ -263,7 +263,7 @@ function startsWithCapital(word) {
 
 
 function replaceWord(str, target, replacement) {
-   
+
     if (typeof replacement != 'undefined') {
         // Escape special characters in the target word to prevent regex issues
         const escapedTarget = target.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
@@ -289,7 +289,7 @@ function escapeRegex(string) {
     return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // escapes all regex metacharacters
 }
 
-function postProcessTranslation(original, translatedText, replaceVerb, originalPreProcessed, translator, convertToLower, spellCheckIgnore, locale, replLog, mycontext="") {
+function postProcessTranslation(original, translatedText, replaceVerb, originalPreProcessed, translator, convertToLower, spellCheckIgnore, locale, replLog, mycontext = "") {
     if (!replLog) replLog = []
     var pos;
     var index = 0;
@@ -302,39 +302,39 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
     };
     if (toBoolean(DebugMode)) {
         console.debug("postProc original: ", original);
-        console.debug("postProc translatedText :",translatedText);
-       // console.debug("postProc replaceVerb :", replaceVerb);
+        console.debug("postProc translatedText :", translatedText);
+        // console.debug("postProc replaceVerb :", replaceVerb);
         console.debug("postProc originalPreProcessed :", originalPreProcessed);
-       // console.debug("postProc spellCheckIgnore :", spellCheckIgnore);
+        // console.debug("postProc spellCheckIgnore :", spellCheckIgnore);
         console.debug("postProc translator :", translator);
-       // console.debug("postProc Formal: ",formal)
+        // console.debug("postProc Formal: ",formal)
     }
     // if we have reasoning models then we need to remove the <think> tags and the content between them, because that is not part of the translation but only for reasoning
-    translatedText= translatedText
-   .replace(/<think>[\s\S]*?<\/think>\s*/gi, '')
+    translatedText = translatedText
+        .replace(/<think>[\s\S]*?<\/think>\s*/gi, '')
         .trim();
 
     if (originalPreProcessed != "") {
         translatedText = processPlaceholderSpaces(originalPreProcessed, translatedText);
     }
     else {
-        translatedText = translatedText 
+        translatedText = translatedText
     }
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after processPlaceholderSpaces" ,translatedText);
+    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after processPlaceholderSpaces", translatedText);
 
 
     // 09-05-2021 PSS fixed issue  #67 a problem where Google adds two blanks within the placeholder
     translatedText = translatedText.replaceAll("  ]", "]");
     // This section replaces the placeholders so they become html entities
     if (translator == "google") {
-        
+
         const matches = original.matchAll(placeHolderRegex);
         if (matches != null) {
-          let index = 0;
-          for (const match of matches) {
-             translatedText = translatedText.replaceAll(`[${index}]`, match[0]);  // <-- match[0] ipv match
-            index++;
-          }
+            let index = 0;
+            for (const match of matches) {
+                translatedText = translatedText.replaceAll(`[${index}]`, match[0]);  // <-- match[0] ipv match
+                index++;
+            }
         }
         //console.debug("we are in google post process after replacing", "'"+ translatedText + "'")
         //translatedText =  restorePlaceholdersAfterTranslation(translatedText, original)
@@ -347,21 +347,21 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
             translatedText = translatedText.replace(regex, originalValue);
 
         }
-       // const matches = original.matchAll(placeHolderRegex);
-       // if (matches != null) {
-          //  let index = 0;
-          //  for (const match of matches) {
-            //    translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-             //   index++;
-            //}
-       // }
+        // const matches = original.matchAll(placeHolderRegex);
+        // if (matches != null) {
+        //  let index = 0;
+        //  for (const match of matches) {
+        //    translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
+        //   index++;
+        //}
+        // }
     }
     else if (translator == "groq" || translator == "cerebras") {
         //console.debug("we are in groq post process before replacing placeholders:", translatedText)
-       // for (const [token, originalValue] of Object.entries(placeholderMap)) {
-       //     translatedText = translatedText.replaceAll(token, originalValue);
-       // }
-        
+        // for (const [token, originalValue] of Object.entries(placeholderMap)) {
+        //     translatedText = translatedText.replaceAll(token, originalValue);
+        // }
+
         // placeholderRegex is defined in functions.js
         const matches = original.matchAll(placeHolderRegex);
         if (matches != null) {
@@ -376,7 +376,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
 
     else if (translator == "Ollama") {
         //console.debug("we are in Ollama post process before replacing placeholders:", translatedText)
-        
+
         // We need to put back the %s etc
         for (const token in placeholderMap) {
             const originalValue = placeholderMap[token];
@@ -402,7 +402,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
             }
         });
         // Controleer of het originele tekst eindigt met newline
-       // const hasTrailingNewline = /\r?\n$/.test(original);
+        // const hasTrailingNewline = /\r?\n$/.test(original);
 
         translatedText = normalizeExtraNewlines(original, translatedText)
         translatedText = removeTrailingNewline(translatedText)
@@ -424,7 +424,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 index++;
             }
         }
-          const ollamamatches = original.matchAll(placeHolderRegex);
+        const ollamamatches = original.matchAll(placeHolderRegex);
         if (ollamamatches != null) {
             let index = 0;
             for (const match of ollamamatches) {
@@ -472,26 +472,26 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 index++;
             }
         }
-        
+
         const matches = original.matchAll(placeHolderRegex);
         if (matches != null) {
-          let index = 0;
-          for (const match of matches) {
-             translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
-            index++;
-          }
+            let index = 0;
+            for (const match of matches) {
+                translatedText = translatedText.replaceAll(`<x id="var${index}"/>`, match[0]);  // <-- match[0] ipv match
+                index++;
+            }
         }
         //console.debug("postProcess translated after replacing placeholders for deepl:", translatedText) 
     }
     else if (translator == "gemini") {
         let previewNewText = translatedText
-        
+
     }
-    else if (translator  == "LMstudio") {
+    else if (translator == "LMstudio") {
         // We need to replace & back \
         // We need to restore multiple spaces first
         translatedText = restoreMultiSpaces(translatedText, spaceMap);
-        
+
         //console.debug("we are in LMstudio:",translatedText)
         const markupmatches = original.match(markupRegex);
         index = 1;
@@ -505,7 +505,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         translatedText = translatedText.replace(/__\[mytab\d+\]__/g, '\t');
         translatedText = translatedText.replace(/<code>placeholder\d+<\/code>/g, '\n');
         translatedText = translatedText.replace(/<mytab\d+>/g, '\t');
-         translatedText = translatedText.replaceAll("mytab", "\t");
+        translatedText = translatedText.replaceAll("mytab", "\t");
         //  translatedText = translatedText.replace(/<mylinefeed\d+>/g, '\n');
         const linkmatches = original.match(linkRegex);
 
@@ -518,12 +518,12 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         }
         // placeholderMap = { token: origineleWaarde }
         translatedText = restorePlaceholders(translatedText, placeholderMap)
-      
+
     }
-    
+
     else if (translator == "NLPCLoud") {
-       
-       let charmatches = original.matchAll(specialChar);
+
+        let charmatches = original.matchAll(specialChar);
         if (charmatches != null) {
             let index = 1;
             for (const charmatch of charmatches) {
@@ -546,7 +546,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         }
     }
     else if (translator == "OpenAI") {
-        
+
         // 06-07-2023 PSS fix for issue #301 translation by OpenAI of text within the link
 
         if (translatedText.endsWith(".") == true) {
@@ -584,7 +584,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
                 translatedText = translatedText.substring(0, translatedText.length - 1)
             }
         }
-        
+
         if (translatedText.startsWith('"') == true) {
             if (original.startsWith('"') != true) {
                 translatedText = translatedText.substring(1, translatedText.length)
@@ -598,7 +598,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         if (translatedText.startsWith("'") == true && translatedText.endsWith('"') == true) {
             if (original.startsWith("'") != true && original.endsWith('"') != true)
                 translatedText = translatedText.substring(1, translatedText.length)
-                translatedText = translatedText.substring(0, translatedText.length - 1)
+            translatedText = translatedText.substring(0, translatedText.length - 1)
         }
     }
     if (toBoolean(DebugMode)) console.debug("before tag check:", translatedText);
@@ -617,15 +617,15 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
         translatedText = translatedText.replace("> .", ">");
     }
     if (locale == "nl" || locale == "nl-be") {
-         // reordering of the sentence
+        // reordering of the sentence
         if (toBoolean(Rearrange_Sentences)) {
             const beforeRearrange = translatedText;
             translatedText = fixUILabelSmart(translatedText, maxWords = 6);
-          if (translatedText !== beforeRearrange) {
-             replLog.push([beforeRearrange, translatedText]);
-         }
+            if (translatedText !== beforeRearrange) {
+                replLog.push([beforeRearrange, translatedText]);
+            }
         }
-     }
+    }
 
     // for short sentences sometimes the Capital is not removed starting from the first one, so correct that if param is set
     //console.debug("Before replacement:", translatedText)
@@ -827,12 +827,12 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
             //console.debug("After replacement 789:", translatedText);
         }
         else {
-            if (locale == 'nl' || locale == 'nl-be'){
+            if (locale == 'nl' || locale == 'nl-be') {
                 translatedText = translatedText.toLowerCase()
             }
         }
     }
-  if (toBoolean(DebugMode)) console.debug("After replacement 830:", translatedText);
+    if (toBoolean(DebugMode)) console.debug("After replacement 830:", translatedText);
 
     //console.debug("After replacement:", translatedText)
     //console.debug("replLog:", replLog)
@@ -879,10 +879,10 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
             translatedText = translatedText.substring(0, pos + 2) + mychar.toLowerCase() + translatedText.substring(pos + 3);
         }
     }
-    
+
     // We need to put back the links present within the original
     const linkmatches = original.match(linkRegex);
-    
+
     if (linkmatches != null) {
         translatedText = translatedText.replace(/\{?linkvar(\d+)\}?/gi, (token, n) => {
             return linkmatches[parseInt(n, 10) - 1] ?? token;
@@ -890,8 +890,8 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
     }
     if (toBoolean(DebugMode)) console.debug("postProcessTranslation before check_start_end", translatedText);
     // we need to put back the code variables present within the original   
-     const codematches = original.match(codeRegex);
-    
+    const codematches = original.match(codeRegex);
+
     if (codematches != null) {
         const matches = Array.from(codematches);
         translatedText = translatedText.replace(/codevar(\d+)/gi, (whole, num) => {
@@ -903,37 +903,37 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
     let previewNewText = translatedText
     //result = check_start_end(translatedText, previewNewText, 0, "", original, "", 0);
     //translatedText = result.translatedText;
-     if (toBoolean(DebugMode)) console.debug("postProcessTranslation after check_start_end" ,translatedText);
+    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after check_start_end", translatedText);
     //console.debug("before enforceAllCaps:", translatedText)
-    
+
     translatedNewText = enforceAllCaps(original, translatedText)
-    
+
     //console.debug("after enforceAllCaps:", translatedNewText)
     // we need to put back the special chars like #, \n, \t etc mostly for Deepl
     translatedNewText = replace_mVar(original, translatedNewText, specialChar)
-   
+
     // PSS 05-02-2026 modified the replace_special_var to handle all html tags properly
-    
-     if (toBoolean(DebugMode)) console.debug("postProcessTranslation before specialvar" ,translatedNewText);
-     translatedNewText = replace_special_var(original, translatedNewText, specialChar)
-     if (toBoolean(DebugMode)) console.debug("postProcessTranslation after specialvar" ,translatedNewText);
-     let processedText = translatedNewText;
-     // This function below restores the placeholders for Deepl and Google so also __[mVar_1__]
-     translatedNewText = restorePlaceholders(processedText, placeholderMap);
+
+    if (toBoolean(DebugMode)) console.debug("postProcessTranslation before specialvar", translatedNewText);
+    translatedNewText = replace_special_var(original, translatedNewText, specialChar)
+    if (toBoolean(DebugMode)) console.debug("postProcessTranslation after specialvar", translatedNewText);
+    let processedText = translatedNewText;
+    // This function below restores the placeholders for Deepl and Google so also __[mVar_1__]
+    translatedNewText = restorePlaceholders(processedText, placeholderMap);
 
     //We need to check if the original sentence starts with uppercase and if so, we need to correct the translated sentence to start with uppercase as well, but only if the first word is not in the ignore list
     let originalUpperCase = isStartsWithUpperCase(original)
     //console.debug("originalUpperCase:", originalUpperCase)
     //console.debug("before correct sentence:", translatedNewText)
-    if (toBoolean(DebugMode)) console.debug("postProcessTranslation before correctSentence" ,translatedNewText);
-    translatedNewText = correctSentence(translatedNewText, spellCheckIgnore, originalUpperCase,mycontext);
+    if (toBoolean(DebugMode)) console.debug("postProcessTranslation before correctSentence", translatedNewText);
+    translatedNewText = correctSentence(translatedNewText, spellCheckIgnore, originalUpperCase, mycontext);
     //console.debug("before check hyphen:", translatedNewText)
     // removing the hyphens is also done in lower_case function, so this needs improvement in future
     translatedNewText = check_hyphen(translatedNewText, spellCheckIgnore);
     if (toBoolean(DebugMode)) console.debug("postProcessTranslation after check_hyphen", traceDash("check_hyphen", translatedNewText));
-    
+
     //console.debug("after check hyphen:", translatedNewText)
-    result = check_start_end(translatedNewText, translatedNewText, 0, "", original, "", 0,mycontext);
+    result = check_start_end(translatedNewText, translatedNewText, 0, "", original, "", 0, mycontext);
     translatedNewText = result.translatedText;
     if (toBoolean(DebugMode)) console.debug("postProcessTranslation end:", translatedNewText);
     //console.debug("postProcessTranslation final:", translatedNewText);
@@ -943,7 +943,7 @@ function postProcessTranslation(original, translatedText, replaceVerb, originalP
     //console.debug("after stripGuillemets:", translatedNewText, original, locale)
     if (locale == 'nl' || locale == 'nl-be') {
         if (isSingleWord(original)) {
-           translatedNewText = fixCalendarCase(original, translatedNewText);
+            translatedNewText = fixCalendarCase(original, translatedNewText);
         }
     }
     return translatedNewText;
@@ -960,7 +960,7 @@ function replace_special_var(original, translatedNewText) {
         index++;
     }
 
-    
+
     return translatedNewText.replace(placeholderRegex, (match, id) => {
         if (toBoolean(DebugMode)) console.debug("Replacing placeholder:", placeholderMap[id] ?? match)
         return placeholderMap[id] ?? match;
@@ -969,18 +969,18 @@ function replace_special_var(original, translatedNewText) {
 
 function replace_mVar(original, translatedNewText, specialChar) {
     charmatches = [...original.matchAll(specialChar)]; // array van matches
-    
+
     if (charmatches.length > 0) {
-       
-       let myindex = 1; // start bij 1 als jouw placeholders zo nummeren
-       for (const charmatch of charmatches) {
-           // charmatch[0] is de daadwerkelijke match
-           translatedNewText = translatedNewText.replace(
-            `<mVar_${myindex}>`,
-            charmatch[0]
-        );
-        myindex++;
-       }
+
+        let myindex = 1; // start bij 1 als jouw placeholders zo nummeren
+        for (const charmatch of charmatches) {
+            // charmatch[0] is de daadwerkelijke match
+            translatedNewText = translatedNewText.replace(
+                `<mVar_${myindex}>`,
+                charmatch[0]
+            );
+            myindex++;
+        }
     }
     return translatedNewText;
 }
@@ -1016,13 +1016,13 @@ function removeWord(sentence, searchWord) {
     return modifiedSentence;
 }
 // # We do not want to replace anything if it is a URL
-function correctSentence(translatedText, ignoreList, originalUpperCase,mycontext) {
+function correctSentence(translatedText, ignoreList, originalUpperCase, mycontext) {
     if (!translatedText || typeof translatedText !== "string") return translatedText;
     if (isOnlyURL(translatedText)) return translatedText;
     // removing the hyphens is also done in lower_case function, so this needs improvement in future
     translatedText = check_hyphen(translatedText, ignoreList);
-                                
-    if (toBoolean(DebugMode)) {console.debug("correctSentence start:",translatedText) }
+
+    if (toBoolean(DebugMode)) { console.debug("correctSentence start:", translatedText) }
     // --- 1️⃣ Parse ignore list ---
     const ignoreArray = (ignoreList || "")
         .split(/\r?\n/)
@@ -1055,12 +1055,12 @@ function correctSentence(translatedText, ignoreList, originalUpperCase,mycontext
         // --- 2b️⃣ Replace ignore words ---
         if (ignoreRegex) {
             temp = temp.replace(ignoreRegex, (match, ...args) => {
-            const offset = args[args.length - 2];
-            const str = args[args.length - 1];
-            const before = offset > 0 ? str[offset - 1] : ' ';
-            const after = str[offset + match.length] || ' ';
-            if (/[.\-_\/]/.test(before) || /[.\-_\/]/.test(after)) return match;
-            return ignoreMap.get(match.toLowerCase()) || match;
+                const offset = args[args.length - 2];
+                const str = args[args.length - 1];
+                const before = offset > 0 ? str[offset - 1] : ' ';
+                const after = str[offset + match.length] || ' ';
+                if (/[.\-_\/]/.test(before) || /[.\-_\/]/.test(after)) return match;
+                return ignoreMap.get(match.toLowerCase()) || match;
             });
         }
 
@@ -1488,7 +1488,7 @@ function checkFormalPage(dataFormal) {
                             preview = document.querySelector("#preview-" + myrow + " td.translation");
                         }
                         // 16-04-2023 fix for issue #293 marking of replaced words did not work anymore
-                        markElements(preview, replaceVerb, orgText, spellcheckIgnore, repl_array,previewNewText,newrowId);
+                        markElements(preview, replaceVerb, orgText, spellcheckIgnore, repl_array, previewNewText, newrowId);
                     }
                 }
                 else {
@@ -1515,7 +1515,7 @@ function checkFormalPage(dataFormal) {
                         textareaElem1.value = translatedText;
                         // Highlight all keywords found in the page, so loop through the replacement array
                         // 16-04-2023 fix for issue #293 marking of replaced words did not work anymore
-                        markElements(previewElem, replaceVerb, orgText, spellcheckIgnore, repl_verb, previewNewText,newrowId);
+                        markElements(previewElem, replaceVerb, orgText, spellcheckIgnore, repl_verb, previewNewText, newrowId);
                     }
                     // plural line 2
                     previewElem = document.querySelector("#preview-" + row + " .translation.foreign-text li:nth-of-type(2) span.translation-text");
@@ -1547,7 +1547,7 @@ function checkFormalPage(dataFormal) {
                                 textareaElem1.innerText = translatedText;
                                 textareaElem1.value = translatedText;
                                 // 16-04-2023 fix for issue #293 marking of replaced words did not work anymore
-                                markElements(previewElem, replaceVerb, orgText, spellcheckIgnore, repl_verb, previewNewText,rowId);
+                                markElements(previewElem, replaceVerb, orgText, spellcheckIgnore, repl_verb, previewNewText, rowId);
                             }
                         }
                     }
@@ -1612,9 +1612,9 @@ async function compairWithSuggestion(is_pte, convertToLower, spellCheckIgnore, l
     let progressbar = document.querySelector(".indeterminate-progress-bar");
 
     if (progressbar == null) {
-         progressbar = createProgressBar();
-         myheader.after(progressbar);
-         progressbar.style.display = 'block';
+        progressbar = createProgressBar();
+        myheader.after(progressbar);
+        progressbar.style.display = 'block';
     }
     if (progressbar) progressbar.style.display = 'block';
     // --- END progress bar setup ---
@@ -1805,17 +1805,17 @@ async function findDuplicates() {
     await deselectCheckBox();
 
     // --- START: progress-bar setup ---
-   // const template = `
-   // <div class="indeterminate-progress-bar">
+    // const template = `
+    // <div class="indeterminate-progress-bar">
     //    <div class="indeterminate-progress-bar__progress"></div>
-   // </div>`;
+    // </div>`;
     const myheader = document.querySelector('header');
     let progressbar = document.querySelector(".indeterminate-progress-bar");
 
     if (progressbar == null) {
-          progressbar = createProgressBar();
-          myheader.after(progressbar);
-          progressbar.style.display = 'block';
+        progressbar = createProgressBar();
+        myheader.after(progressbar);
+        progressbar.style.display = 'block';
     }
     else {
         progressbar.style.display = 'block';
@@ -1929,7 +1929,7 @@ async function findDuplicates() {
 
             // Focus the checkbox
             //firstCheckedRow.focus({ preventScroll: true });
-           
+
         }
     }
 }
@@ -1982,36 +1982,36 @@ async function checkPage(postTranslationReplace, formal, destlang, apikeyOpenAI,
     //var spellcheckIgnore = [];
     var repl_verb = []; //contains the list of found and replaced words
     try {
-    const myheader = document.querySelector('header, .wp-block-group.global-header');
-    progressbar = document.querySelector(".indeterminate-progress-bar");
-    if (progressbar == null) {
-        //console.debug("progressbar is null, creating new one");
-         progressbar = createProgressBar();
-        if (myheader != null) {
-          myheader.after(progressbar);
-         }
-         else {
-            document.body.prepend(progressbar);
+        const myheader = document.querySelector('header, .wp-block-group.global-header');
+        progressbar = document.querySelector(".indeterminate-progress-bar");
+        if (progressbar == null) {
+            //console.debug("progressbar is null, creating new one");
+            progressbar = createProgressBar();
+            if (myheader != null) {
+                myheader.after(progressbar);
+            }
+            else {
+                document.body.prepend(progressbar);
+            }
         }
-    }
-    progressbar.style.display = 'block';
-    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-    if (is_pte) {
-        document.querySelectorAll('.checkbox input').forEach(function (elem) {
-            if (elem.checked == true) {
-                checkboxCounter++;
-            }
-        });
-    }
-    else {
-        document.querySelectorAll('.myCheckBox input').forEach(function (elem) {
-            if (elem.checked == true) {
-                checkboxCounter++;
-            }
-        });
-    }
-    
-      
+        progressbar.style.display = 'block';
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+        if (is_pte) {
+            document.querySelectorAll('.checkbox input').forEach(function (elem) {
+                if (elem.checked == true) {
+                    checkboxCounter++;
+                }
+            });
+        }
+        else {
+            document.querySelectorAll('.myCheckBox input').forEach(function (elem) {
+                if (elem.checked == true) {
+                    checkboxCounter++;
+                }
+            });
+        }
+
+
         setPostTranslationReplace(postTranslationReplace, formal);
         // 15-05-2021 PSS added fix for issue #73add
 
@@ -2031,7 +2031,7 @@ async function checkPage(postTranslationReplace, formal, destlang, apikeyOpenAI,
                 checkButton.className = "check_translation-button started"
             }
         }
-        
+
         if (postTranslationReplace.length != 0 && postTranslationReplace != "undefined") {
             //setPreTranslationReplace(preTranslationReplace);
             var translatedText = "";
@@ -2178,7 +2178,7 @@ async function checkPage(postTranslationReplace, formal, destlang, apikeyOpenAI,
 
                                     // marking happens LAST — nothing rewrites the cell after this
                                     if (preview != null) {
-                                        markElements(preview, repl_array, original, spellcheckIgnore, repl_array, translatedText,row);
+                                        markElements(preview, repl_array, original, spellcheckIgnore, repl_array, translatedText, row);
                                     }
                                 }
                             }
@@ -2240,7 +2240,7 @@ async function checkPage(postTranslationReplace, formal, destlang, apikeyOpenAI,
                                 }
 
                                 result = replElements(translatedText, previewNewText, replaceVerb, repl_verb, "", original, countrows, spellcheckIgnore);
-                                  repl_array = repl_array.concat(result.repl_array);
+                                repl_array = repl_array.concat(result.repl_array);
                                 for (const p of result.repl_array) allReplacements.push([p[0], p[1], countrows]);
                                 //console.debug("result 2313:", result)
                                 replaced = result.replaced;
@@ -2251,7 +2251,7 @@ async function checkPage(postTranslationReplace, formal, destlang, apikeyOpenAI,
                                     recWordCount + result.countreplaced;
                                     repl_verb += result.repl_verb
                                     //previewElem1.innerHTML = result.previewNewText
-                                        previewElem1.TextContent = result.previewNewText
+                                    previewElem1.TextContent = result.previewNewText
                                     previewElem1.innerText = result.previewNewText
                                     previewElem1.value = result.previewNewText
                                     previewNewText = result.previewNewText;
@@ -2326,7 +2326,7 @@ async function checkPage(postTranslationReplace, formal, destlang, apikeyOpenAI,
                                     if (replaced) {
                                         recWordCount += result.countreplaced;
                                         repl_verb += result.repl_verb
-                                       // previewElem2.innerHTML = result.previewNewText
+                                        // previewElem2.innerHTML = result.previewNewText
                                         previewElem2.innerText = result.previewNewText
                                         previewElem2.TextContent = result.previewNewText
                                         previewElem2.value = result.previewNewText
@@ -2380,35 +2380,35 @@ async function checkPage(postTranslationReplace, formal, destlang, apikeyOpenAI,
             //console.debug("repl_verb:", countreplaced)
             // after the loop:
             const replReport = allReplacements
-            .map(([from, to, row]) => `${row} : ${from}->${to}`)
-              .join("<br>");
-           
+                .map(([from, to, row]) => `${row} : ${from}->${to}`)
+                .join("<br>");
+
             messageBox("info", repldone + recWordCount + repltext + "<br>" + replReport);
             const bar = document.querySelector(".indeterminate-progress-bar");
             if (bar) bar.style.display = "none";
-            
+
             const doneButton = document.querySelector(".wptfNavBarCont a.check_translation-button");
             doneButton.innerText = "Checked";
             doneButton.className = "check_translation-button ready";
 
-            
+
             if (PlaceholderLog.length > 0) {
-              showPlaceholderLog()
+                showPlaceholderLog()
             }
             //await sleep(20000); // wait 10000ms before the next record
         }
         else {
             messageBox("error", __("Your postreplace verbs are not populated add at least on line!"));
-        }     
+        }
     } catch (err) {
         console.error("checkPage DIED:", err);
         alert("checkPage died: " + err.message);   // impossible to miss
     }
-    
+
 }
 
 
-async function markElements(preview, replaceVerb, orgText, spellcheckIgnore, repl_array, translatedText,new_row) {
+async function markElements(preview, replaceVerb, orgText, spellcheckIgnore, repl_array, translatedText, new_row) {
     // Highlight all keywords found in the page, so loop through the replacement array
     var arr = [];
 
@@ -2434,7 +2434,7 @@ async function markElements(preview, replaceVerb, orgText, spellcheckIgnore, rep
     if (typeof repl_array != "undefined" && typeof nwText != 'undefined') {
         for (let i = 0; i < repl_array.length; i++) {
             const from = repl_array[i][0];
-            const to   = repl_array[i][1];
+            const to = repl_array[i][1];
 
             if (typeof to === 'undefined') continue;
 
@@ -2454,22 +2454,22 @@ async function markElements(preview, replaceVerb, orgText, spellcheckIgnore, rep
                 console.debug("checking markElements: from:", from, "to:", to, "translatedText:", translatedText, "nwText:", nwText)
             }
             if (translatedText.includes(to) || nwText.includes(from)) {
-                    // (fixed: removed the character-strip regex — it corrupted
-                    //  sentences like '%s uit winkelwagen verwijderen' so they
-                    //  could never be found by highlight)
-               let high = to.trim();
+                // (fixed: removed the character-strip regex — it corrupted
+                //  sentences like '%s uit winkelwagen verwijderen' so they
+                //  could never be found by highlight)
+                let high = to.trim();
 
-                    // do not push empty strings or single brackets!
-               if (high !== '' && high !== '[' && high !== ']') {
+                // do not push empty strings or single brackets!
+                if (high !== '' && high !== '[' && high !== ']') {
                     arr.push(high);
-               }
+                }
             }
             //}
         }
 
         // PSS we found everything to mark, so mark it issue #157
         // (fixed: moved out of the loop — one highlight call for all marks)
-        
+
         if (arr.length > 0) {
             //console.debug("arr:", arr)
             highlight(preview, arr);
@@ -2676,10 +2676,10 @@ function replElements(
         repl_array
     };
 }
-function check_start_end(translatedText, previewNewText, counter, repl_verb, original, replaced, myrow,mycontext ="") {
+function check_start_end(translatedText, previewNewText, counter, repl_verb, original, replaced, myrow, mycontext = "") {
     repl_array = [];
     var mark;
-    
+
 
     if (toBoolean(DebugMode)) {
         console.debug("value1:", "'" + translatedText + "'")
@@ -2689,10 +2689,10 @@ function check_start_end(translatedText, previewNewText, counter, repl_verb, ori
         console.debug("value5:" + "original: ", original)
         console.debug("value6:", replaced)
         console.debug("value7:", myrow)
-        console.debug("value8:",no_period)
+        console.debug("value8:", no_period)
     }
     countReplaced = Number(counter)
-    
+
     if (previewNewText != "No suggestions") {
         if (original.startsWith(" ")) {
             if (!previewNewText.startsWith(" ")) {
@@ -2775,7 +2775,7 @@ function check_start_end(translatedText, previewNewText, counter, repl_verb, ori
             }
         }
         // 29-07-2023 PSS we need to check if the original does not end with three dots otherwise one period will be added or removed
-        
+
         if (!original.endsWith('\u2026') && !original.endsWith('\u002e\u002e\u002e')) {
             if (previewNewText.endsWith(".")) {
                 if (!original.endsWith(".")) {
@@ -2788,7 +2788,7 @@ function check_start_end(translatedText, previewNewText, counter, repl_verb, ori
                 }
             }
         }
-       
+
         if (original.endsWith(":")) {
             if (!previewNewText.endsWith(":")) {
                 previewNewText = previewNewText + ":";
@@ -2893,16 +2893,16 @@ function check_start_end(translatedText, previewNewText, counter, repl_verb, ori
             console.debug("we have a context")
         }
     }
-     if (translatedText.endsWith(" .")) {
-                    translatedText = translatedText.replace(' .','.');
-                }
+    if (translatedText.endsWith(" .")) {
+        translatedText = translatedText.replace(' .', '.');
+    }
     if (previewNewText == null) {
         previewNewText = translatedText
     }
     return { translatedText, previewNewText, countReplaced, repl_verb, replaced, repl_array }
 }
-async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, apikeyOpenAI, OpenAIPrompt, OpenAISelect, OpenAITone, OpenAItemp, apikeyClaude, ClaudePrompt, openAiGloss, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyNLP, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, MistralSelect,lara_accessKeyId, lara_accessKeySecret, DeeplWait) {
-    
+async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, apikeyOpenAI, OpenAIPrompt, OpenAISelect, OpenAITone, OpenAItemp, apikeyClaude, ClaudePrompt, openAiGloss, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyNLP, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, MistralSelect, lara_accessKeyId, lara_accessKeySecret, DeeplWait) {
+
     //console.time("translation")
     var translate;
     var transtype = "";
@@ -2923,7 +2923,7 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
     var myCurr
     var apikeyTranslateio = ""
     var mycontext = ""
-    
+
     //destlang = "nl"
     parrotActive = 'true';
     //locale = checkLocale();
@@ -2949,8 +2949,8 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
     myrecCount = document.querySelectorAll("tr.editor")
     tableRecords = document.querySelectorAll("tr.editor div.editor-panel__left div.panel-content").length;
     for (let record of myrecCount) {
-    //for (let record of document.querySelectorAll("tr.editor div.editor-panel__left div.panel-content")) {
-        
+        //for (let record of document.querySelectorAll("tr.editor div.editor-panel__left div.panel-content")) {
+
         transtype = "single";
         myCurr = record.querySelector("div.editor-panel__left div.panel-header");
         mytransType = "none"
@@ -2959,18 +2959,18 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
             var prevstate = current.innerText;
         }
         // 16-08-2021 PSS fixed retranslation issue #118
-        let rowfound  = record.getAttribute("row");
+        let rowfound = record.getAttribute("row");
         if (current.innerText != "waiting" && current.innerText != "current" && current.innerText != "fuzzy") {
             //row = rowfound.split("-")[1];
-           // let newrow = rowfound.split("-")[2];
-           // if (typeof newrow != "undefined") {
-           //     newrowId = row.concat("-", newrow);
-           //     row = newrowId;
-           // } else {
-           //     rowfound = record.querySelector(`div.translation-wrapper textarea`).id;
+            // let newrow = rowfound.split("-")[2];
+            // if (typeof newrow != "undefined") {
+            //     newrowId = row.concat("-", newrow);
+            //     row = newrowId;
+            // } else {
+            //     rowfound = record.querySelector(`div.translation-wrapper textarea`).id;
             //    row = rowfound.split("_")[1];
             // }
-           row = rowfound
+            row = rowfound
         }
         else {
             row = rowfound
@@ -2979,8 +2979,8 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
         editorElement = editor.querySelector(".foreign-text")
         preview = document.querySelector("#preview-" + row + " td.translation");
         rawPreview = document.querySelector(`#preview-${row}`)
-        
-       
+
+
         let original = record.querySelector("div.editor-panel__left div.panel-content span.original-raw").innerText;
         pluralpresent = document.querySelector(`#preview-${row} .original li:nth-of-type(1) .original-text`);
         if (pluralpresent != null) {
@@ -3026,7 +3026,7 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
                 let originalTrans = originalElem
                 nameDiff = isExactlyEqual(currentTrans, originalElem.innerText)
                 //nameDiff = false
-                showNameLabel(originalElem,row,nameDiff)
+                showNameLabel(originalElem, row, nameDiff)
                 // We need to set the checkbox here, as processTransl thinks we are in editor
                 if (is_pte) {
                     rowchecked = rawPreview.querySelector(".checkbox input");
@@ -3043,49 +3043,49 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
                 break;
 
             case 'pretranslated':
-                   counter++;
-                   preview = document.querySelector(`#preview-${row}`);
-                   if (preview != null) {
+                counter++;
+                preview = document.querySelector(`#preview-${row}`);
+                if (preview != null) {
                     spanmissing = preview.querySelector(" span.missing");
-                       if (spanmissing != null) {
-                          spanmissing.remove();
-                        }
-                   }
-                     // if a plural is present within the pretrans we need to deal with it
-                    pluralpresent = document.querySelector(`#preview-${row} .original li:nth-of-type(1) .original-text`);
-                   
-                    if (pluralpresent != null) {
-                        plural_line = "1"
-                        transtype = "plural";
-                        await check_span_missing(row, plural_line);
-                        // myURl = rawPreview.getElementsByClassName("url_plural")
-                        textareaElem = document.querySelector(`#preview-${row} .translation li:nth-of-type(1)`);
-                        plural = pluralpresent.innerText
-                       
-                        //openAiGloss = []
-                        deeplGlossary = []
-                        spellCheckIgnore = ""
-                        //console.debug("before handle_plural:",row)
-                        //console.debug("handle_plural 2764:",openAiGloss)
-
-                        await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI, apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeygroq, groqSelect,lara_accessKeyId,lara_accessKeySecret, mycontext, DeeplWait,MistralSelect)
-                        editorElem = editor.querySelector("textarea.foreign-text");
-                        select = document.querySelector(`#editor-${row} div.editor-panel__right div.panel-content .meta`);
-                        //select = next_editor.getElementsByClassName("meta");
-                        var status = select.querySelector("dd");
-                        await validateEntry(destlang, editorElement, false, false, row, locale, record, false, DefGlossary);
+                    if (spanmissing != null) {
+                        spanmissing.remove();
                     }
-                    else {
+                }
+                // if a plural is present within the pretrans we need to deal with it
+                pluralpresent = document.querySelector(`#preview-${row} .original li:nth-of-type(1) .original-text`);
+
+                if (pluralpresent != null) {
+                    plural_line = "1"
+                    transtype = "plural";
+                    await check_span_missing(row, plural_line);
+                    // myURl = rawPreview.getElementsByClassName("url_plural")
+                    textareaElem = document.querySelector(`#preview-${row} .translation li:nth-of-type(1)`);
+                    plural = pluralpresent.innerText
+
+                    //openAiGloss = []
+                    deeplGlossary = []
+                    spellCheckIgnore = ""
+                    //console.debug("before handle_plural:",row)
+                    //console.debug("handle_plural 2764:",openAiGloss)
+
+                    await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI, apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeygroq, groqSelect, lara_accessKeyId, lara_accessKeySecret, mycontext, DeeplWait, MistralSelect)
+                    editorElem = editor.querySelector("textarea.foreign-text");
+                    select = document.querySelector(`#editor-${row} div.editor-panel__right div.panel-content .meta`);
+                    //select = next_editor.getElementsByClassName("meta");
+                    var status = select.querySelector("dd");
+                    await validateEntry(destlang, editorElement, false, false, row, locale, record, false, DefGlossary);
+                }
+                else {
                     transtype = "single"
                     // We need to set the preview here as processTransl does not populate it, as it thinks it is in editor
                     // we have no plural, so the translation can be written directly into the previw
                     rawPreview = document.querySelector(`#preview-${row}`)
                     textareaElem = rawPreview.getElementsByClassName("translation foreign-text");
                     let previewNewText = myTranslated;
-                   
+
                     // check if the returned translation does have the same start/ending as the original
-                        if (myTranslated != "No suggestions") {
-                            translatedText = myTranslated;
+                    if (myTranslated != "No suggestions") {
+                        translatedText = myTranslated;
                         //translatedText = check_start_end(myTranslated, previewNewText, 0, "", original, "", 0).translatedText
                     }
                     else {
@@ -3093,7 +3093,7 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
                     }
 
                     spellCheckIgnore = ""
-                    
+
                     // We need to replace non formal with formal verbs if populating formal with local records
                     if (formal) {
                         mytranslatedText = await replaceVerbInTranslation(original, translatedText, replaceVerb, debug = false, formal)
@@ -3103,7 +3103,7 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
                     }
                     textareaElem[0].innerText = mytranslatedText
                     textareaElem[0].value = mytranslatedText
-                    let myTranslate = await  postProcessTranslation(original, mytranslatedText, replaceVerb, mytranslatedText, "checkEntry", convertToLower, spellCheckIgnore, locale);
+                    let myTranslate = await postProcessTranslation(original, mytranslatedText, replaceVerb, mytranslatedText, "checkEntry", convertToLower, spellCheckIgnore, locale);
                     await processTransl(original, myTranslate, locale, record, row, transtype, plural_line, locale, false, current)
                     editorElem = editor.querySelector("textarea.foreign-text");
 
@@ -3155,7 +3155,7 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
                 await processTransl(original, translatedText, locale, record, row, transtype, plural_line, locale, false, current)
                 mark_as_translated(row, current, true, rawPreview);
                 break;
-            
+
             case 'plural':
                 //counter++;
                 // preview = document.querySelector(`#preview-${row}`);
@@ -3177,14 +3177,14 @@ async function populateWithLocal(apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicr
                 transtype = "plural"
                 //console.debug("we start handling the plural:", plural)
                 plural_line = "1"
-               // check_span_missing(row, plural_line);
-               // await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyOpenAI, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor)
+                // check_span_missing(row, plural_line);
+                // await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyOpenAI, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor)
                 editorElem = editor.querySelector("textarea.foreign-text");
 
-              //  await validateEntry(destlang, editorElement, "", false, row, locale, record, false, DefGlossary);
+                //  await validateEntry(destlang, editorElement, "", false, row, locale, record, false, DefGlossary);
                 break;
-       
-    }
+
+        }
 
         // We need to determine the current state of the record
         if (myCurr != null) {
@@ -3524,7 +3524,7 @@ function fetchli(result, editor, row, postTranslationReplace, preTranslationRepl
                         textFound = "No suggestions"
                         resolve({ textFound, APIScore });
                     }
-                    resolve({ textFound, APIScore})
+                    resolve({ textFound, APIScore })
                 }
 
             }
@@ -3597,7 +3597,7 @@ function openEditorOnRow(preview, editor) {
 }
 
 //# This function process the result of a translation
-async function processResult (result, editor, row, TMwait, postTranslationReplace, preTranslationReplace, convertToLower, formal, spellCheckIgnore, locale, TMtreshold, original, destlang, record,current) {
+async function processResult(result, editor, row, TMwait, postTranslationReplace, preTranslationReplace, convertToLower, formal, spellCheckIgnore, locale, TMtreshold, original, destlang, record, current) {
     let myResult = "No suggestions";
     try {
         const resli = await fetchli(result, editor, row, postTranslationReplace, preTranslationReplace, convertToLower, formal, spellCheckIgnore, locale, TMtreshold);
@@ -3689,7 +3689,7 @@ async function waitForSuggestions(rowNo, TMswitch, timeout = 5000, retryInterval
     if (timeoutReached) {
         //console.debug("Timeout reached, but continuing execution...");
     } else {
-      //  console.debug("Loading indicator disappeared, proceeding...");
+        //  console.debug("Loading indicator disappeared, proceeding...");
     }
 
     let NewRow = await document.querySelector(`tr[id="editor-${rowNo}"]`);
@@ -3782,7 +3782,7 @@ async function mark_as_translated(row, current, translated, preview) {
     currentClass.classList.replace("no-translations", "has-translations");
     currentClass.classList.replace("untranslated", "status-waiting");
     currentClass.classList.add("wptf-translated");
-    
+
     //prevcurrentClass.classList.remove("untranslated", "no-translations", "priority-normal", "no-warnings");
     prevcurrentClass.classList.replace("no-translations", "has-translations");
     prevcurrentClass.classList.replace("untranslated", "status-waiting");
@@ -3795,7 +3795,7 @@ async function mark_as_translated(row, current, translated, preview) {
         curbut.style.backgroundColor = "#0085ba";
         curbut.innerText = __("Save");
         // We should not overwrite the title as it is missing the toolTip data
-       // curbut.title = __("Save the string");
+        // curbut.title = __("Save the string");
     }
     else {
         checkElem = document.querySelector("#preview-" + row + " .priority");
@@ -3803,7 +3803,7 @@ async function mark_as_translated(row, current, translated, preview) {
         let curbut = prevcurrentClass.querySelector(`.tf-save-button`);
         curbut.style.backgroundColor = "#0085ba";
         curbut.innerText = __("Save");
-       // curbut.title = __("Save the string");
+        // curbut.title = __("Save the string");
     }
 }
 
@@ -3843,10 +3843,10 @@ async function determineType(row, record) {
     if (myType == "none") {
         let original = record.querySelector("div.editor-panel__left div.panel-content span.original-raw").innerText;
         let FoundURL = isOnlyURL(original);
-        if (FoundURL) {  
-                myType = "URL";
-                myTranslated = original;
-                urlSeen = true;
+        if (FoundURL) {
+            myType = "URL";
+            myTranslated = original;
+            urlSeen = true;
         }
     }
     if (myType == "none") {
@@ -3862,8 +3862,8 @@ async function determineType(row, record) {
     return [myType, myTranslated];
 }
 
-async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyOpenAI, apikeyOpenRouter, apikeyMistral, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, OpenRouterSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, counter, is_entry, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, MistralSelect, LMStudioWait, apikeygroq, groqSelect, mycontext,apikeylaraAccessKeyId, laraAccessKeySecret, apikeyCerebras) {
-    
+async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyOpenAI, apikeyOpenRouter, apikeyMistral, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, OpenRouterSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, counter, is_entry, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, MistralSelect, LMStudioWait, apikeygroq, groqSelect, mycontext, apikeylaraAccessKeyId, laraAccessKeySecret, apikeyCerebras) {
+
     const [type, myTranslated] = await determineType(row, record);
     var translatedText = ""
     let myoriginal = record.querySelector("div.editor-panel__left div.panel-content span.original-raw");
@@ -3891,7 +3891,7 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
     if (debug === true) {
         console.debug("HandleType destlang:", destlang)
         console.debug("HandleType preview:", preview)
-        console.debug("HAndleType rawPreview:",rawPreview)
+        console.debug("HAndleType rawPreview:", rawPreview)
         console.debug("HandleType previewElem:", previewElem)
         console.debug("HandleType editor:", editor)
         console.debug("HandleType type:", type)
@@ -3966,7 +3966,7 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
                 plural = pluralpresent.innerText
                 mycontext = ""
 
-                await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI, apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeygroq, groqSelect, apikeylaraAccessKeyId, laraAccessKeySecret, mycontext,DeepLWait, MistralSelect)
+                await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI, apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeygroq, groqSelect, apikeylaraAccessKeyId, laraAccessKeySecret, mycontext, DeepLWait, MistralSelect)
 
                 editorElem = editor.querySelector("textarea.foreign-text");
                 select = document.querySelector(`#editor-${row} div.editor-panel__right div.panel-content .meta`);
@@ -4046,7 +4046,7 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
         case 'single':
             transtype = 'single'
             plural_line = 0
-            
+
             if (transsel == "LaraTrans") {
                 is_editor = true
                 const result = await translateWithLara(
@@ -4067,11 +4067,11 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
                     OpenAIPrompt,
                     openAiGloss,
                     mycontext
-                        );
-                    }
+                );
+            }
             if (transsel == "cerebras") {
                 let editor = true;
-                
+
                 let URL = "https://api.cerebras.ai/v1/chat/completions";
                 result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                 if (result == "Error 401") {
@@ -4082,9 +4082,9 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
                     if (errorstate != "OK") {
                         messageBox("error", "There has been some uncatched error: " + errorstate);
                     }
-                        }
-                    }
-           
+                }
+            }
+
             if (transsel == "LibreTrans") {
                 is_editor = false
                 result = await transLibre(original, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss)
@@ -4100,26 +4100,26 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
                     if (errorstate != "OK") {
                         messageBox("error", "There has been some uncatched error: " + errorstate);
                     }
-                 }
-            }       
+                }
+            }
             else if (transsel == "translation_io") {
                 is_entry = true
                 result = await translateWithGolinguist(original, "nl-nl", record, row, apikeyTranslateio, replacePreVerb, spellCheckIgnore, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry)
 
             }
             // ── NEW: KoboldCPP plural ────────────────────────────────────────
-                    else if (transsel === "koboldCpp") {
-                        let editor = false;
-                        koboldUrl = "http://localhost:5001",
-                        result = await KoboldAITranslate(original, destlang, record, koboldUrl, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                
+            else if (transsel === "koboldCpp") {
+                let editor = false;
+                koboldUrl = "http://localhost:5001",
+                    result = await KoboldAITranslate(original, destlang, record, koboldUrl, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+
                 if (errorstate != "OK") {
-                            messageBox("error", "KoboldCPP error: " + result);
-                            stop = true
-                            return "stop";
-                        }
-                    }
-                    // ────────────────────────────────────────────────────────────────
+                    messageBox("error", "KoboldCPP error: " + result);
+                    stop = true
+                    return "stop";
+                }
+            }
+            // ────────────────────────────────────────────────────────────────
             else if (transsel === "lingvanex") {
                 let is_editor = true
                 result = await translateWithLingvanex(original, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyLingvanex);
@@ -4253,52 +4253,52 @@ async function handleType(row, record, destlang, transsel, apikey, apikeyDeepl, 
             }
             else if (transsel == "OpenAI") {
                 result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
-    
-    if (result == "Error 400") {
-        messageBox("error", __("Error in translation received status 400<br>Bad request - please check your API parameters (e.g. unsupported parameter for this model)."));
-        stop = true;
-        return "stop";
-    }
-    else if (result == "Error 401") {
-        messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-        stop = true;
-        return "stop";
-    }
-    else if (result == "Error 403") {
-        messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-    }
-    else if (result == "Error 429") {
-        stop = true;
-        return "stop";
-    }
-    else {
-        if (errorstate != "OK") {
-            stop = true;
-            messageBox("error", "There has been some uncatched error: " + errorstate);
-            return "stop";
-        }
-    }
-}
-else if (transsel == "groq") {
-      let editor = false;
-      result = await groqTranslate(original, destlang, record, apikeygroq, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, editor, openAiGloss);
-      if (result == "Error 401") {
-          messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-         // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
-         stop = true;
-         return "stop"
-      }
-      else if (result == "Error 403") {
-           messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-           //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-           stop = true;
-           return "stop"
-           }
-           else if (result == 'Error 429') {
-                 messageBox("error", "Error in translation received status 429 to many requests" );
-                //alert("Error in translation received status 429");
-                 stop = true;
-                 return "stop"
+
+                if (result == "Error 400") {
+                    messageBox("error", __("Error in translation received status 400<br>Bad request - please check your API parameters (e.g. unsupported parameter for this model)."));
+                    stop = true;
+                    return "stop";
+                }
+                else if (result == "Error 401") {
+                    messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                    stop = true;
+                    return "stop";
+                }
+                else if (result == "Error 403") {
+                    messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                }
+                else if (result == "Error 429") {
+                    stop = true;
+                    return "stop";
+                }
+                else {
+                    if (errorstate != "OK") {
+                        stop = true;
+                        messageBox("error", "There has been some uncatched error: " + errorstate);
+                        return "stop";
+                    }
+                }
+            }
+            else if (transsel == "groq") {
+                let editor = false;
+                result = await groqTranslate(original, destlang, record, apikeygroq, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, editor, openAiGloss);
+                if (result == "Error 401") {
+                    messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                    // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+                    stop = true;
+                    return "stop"
+                }
+                else if (result == "Error 403") {
+                    messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                    //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+                    stop = true;
+                    return "stop"
+                }
+                else if (result == 'Error 429') {
+                    messageBox("error", "Error in translation received status 429 to many requests");
+                    //alert("Error in translation received status 429");
+                    stop = true;
+                    return "stop"
                 }
                 else {
                     if (errorstate != "OK") {
@@ -4307,28 +4307,28 @@ else if (transsel == "groq") {
                     }
                 }
             }
-            
-             else if (transsel === "gemini") {
-                        let is_editor = false
-                        result = await translateWithGemini(original, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  spellCheckIgnore, is_editor, apikeyGemini,GeminiModel,GeminiPrompt);
+
+            else if (transsel === "gemini") {
+                let is_editor = false
+                result = await translateWithGemini(original, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyGemini, GeminiModel, GeminiPrompt, OpenAITone);
                 if (result == "NOK") {
-                      messageBox("error", "There has been some uncatched error, possibly wrong key ");
-                      stop = true;
-                      return "stop"
+                    messageBox("error", "There has been some uncatched error, possibly wrong key ");
+                    stop = true;
+                    return "stop"
                 }
-                       
-             } 
+
+            }
             else if (transsel === "Ollama") {
-                        let is_editor = is_entry
-                        result = await translateWithOllama(original, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel,ollamaPrompt);
-                        hideTranslationSpinner();
-            } 
+                let is_editor = is_entry
+                result = await translateWithOllama(original, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt);
+                hideTranslationSpinner();
+            }
             else if (transsel === "LMStudio") {
-                        let is_editor = false
-                        result = await translateWithLMStudio(original, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel,ollamaPrompt,LMStudioWait);
-                        hideTranslationSpinner();
-                    } 
-            await  mark_as_translated(row, current, true, rawPreview);
+                let is_editor = false
+                result = await translateWithLMStudio(original, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, LMStudioWait);
+                hideTranslationSpinner();
+            }
+            await mark_as_translated(row, current, true, rawPreview);
             if (is_pte) {
                 rowchecked = rawPreview.querySelector(".checkbox input");
             }
@@ -4340,13 +4340,13 @@ else if (transsel == "groq") {
                 if (!rowchecked.checked) {
                     rowchecked.checked = true;
                 }
-            } 
+            }
             editorElem = editor.querySelector("textarea.foreign-text");
             await validateEntry(destlang, editorElem, "", false, row, locale, record, false, DefGlossary);
 
             //await mark_preview(preview, result.toolTip, textareaElem[0].textContent, row, false)
             return "OK"
-            //break;
+        //break;
         case 'plural':
             //console.log('Handling a plural type...');
             spanmissing = preview.querySelector(" span.missing");
@@ -4369,7 +4369,7 @@ else if (transsel == "groq") {
             plural_line = "1"
             await check_span_missing(row, plural_line);
 
-            await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI, apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait,apikeygroq,groqSelect,apikeylaraAccessKeyId, laraAccessKeySecret, mycontext,DeepLWait,MistralSelect)
+            await handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI, apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss, transsel, deeplGlossary, current, editor, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeygroq, groqSelect, apikeylaraAccessKeyId, laraAccessKeySecret, mycontext, DeepLWait, MistralSelect)
             editorElem = editor.querySelector("textarea.foreign-text");
 
             await validateEntry(destlang, editorElem, "", false, row, locale, record, false, DefGlossary);
@@ -4379,9 +4379,9 @@ else if (transsel == "groq") {
             console.debug('Unknown type.');
             break;
     }
-} 
+}
 
-async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI,apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect,OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, is_Editor, openAiGloss, transsel, deeplGlossary, current,editor,ClaudePrompt,ClaudModel, apikeyOllama, LocalOllama, ollamaModel,ollamaPrompt,apikeyLingvanex, apikeyGemini,GeminiModel,GeminiPrompt,LMStudioWait,apikeygroq,groqSelect,laraAccessKeyId,laraAccessKeySecret,mycontext,DeepLWait,MistralSelect) {
+async function handle_plural(plural, destlang, record, apikey, apikeyDeepl, apikeyDeepSeek, apikeyMicrosoft, apikeyMistral, apikeyOpenAI, apikeyOpenRouter, apikeyClaude, apikeyTranslateio, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, counter, OpenAISelect, OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, is_Editor, openAiGloss, transsel, deeplGlossary, current, editor, ClaudePrompt, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeygroq, groqSelect, laraAccessKeyId, laraAccessKeySecret, mycontext, DeepLWait, MistralSelect) {
     let debug = false
     var myTranslatedText;
     var previewElem;
@@ -4390,7 +4390,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
         console.debug("handle_plural current:", current)
         console.debug("row at start handle_plural:", row)
         //console.debug("handle_plural:",openAiGloss)
-     }
+    }
     let pretrans = await findTransline(plural, destlang);
     if (pretrans == "notFound") {
         if (transsel == "translation_io") {
@@ -4413,11 +4413,11 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
             }
         }
         else if (transsel === "koboldCpp") {
-             let koboldUrl = "http://localhost:5001"
-             let is_editor = false;
+            let koboldUrl = "http://localhost:5001"
+            let is_editor = false;
             result = await KoboldAITranslate(plural, destlang, record, koboldUrl, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, is_editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, MistralSelect);
-             if (errorstate != "OK") {
-                 messageBox("error", "KoboldCPP error: " + errorstate);
+            if (errorstate != "OK") {
+                messageBox("error", "KoboldCPP error: " + errorstate);
             }
         }
         else if (transsel == "LaraTrans") {
@@ -4440,8 +4440,8 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 OpenAIPrompt,
                 openAiGloss,
                 mycontext
-                        );
-                    }
+            );
+        }
         else if (transsel == "LibreTrans") {
             let is_editor = false
             result = await transLibre(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss)
@@ -4458,8 +4458,8 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 if (errorstate != "OK") {
                     messageBox("error", "There has been some uncatched error: " + errorstate);
                 }
-                 }
-        }   
+            }
+        }
         else if (transsel == "NLPCloud") {
             let is_editor = true;
             result = await NLPCloudTranslate(plural, destlang, record, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, is_editor, "1", MistralSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
@@ -4499,7 +4499,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
         }
         else if (transsel == "deepl") {
             // 22-05-2022 PSS fixed issue #211, the original var was used instead of plural
-            
+
             result = await deepLTranslate(plural, destlang, record, apikeyDeepl, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, false, DeepLWait, mycontext);
             if (result == "Error 403") {
                 messageBox("error", __("Error in translation received status 403, authorisation refused.<br>Please check your licence in the options!!!"));
@@ -4570,26 +4570,26 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
             }
         }
         else if (transsel == "Mistral") {
-                        let editor = true;
-                        result = await MistralTranslate(plural, destlang, record, apikeyMistral, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", MistralSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                        if (result == "Error 401") {
-                            messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-                            // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
-                        }
-                        else if (result == "Error 402") {
-                            messageBox("error", "Error in translation received status 402:" + result.error);
-                            //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                        }
-                        else if (result == "Error 403") {
-                            messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-                            //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                        }
-                        else {
-                            if (errorstate != "OK") {
-                                messageBox("error", "There has been some uncatched error: " + errorstate);
-                                //alert("There has been some uncatched error: " + errorstate);
-                            }
-                        }
+            let editor = true;
+            result = await MistralTranslate(plural, destlang, record, apikeyMistral, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", MistralSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+            }
+            else if (result == "Error 402") {
+                messageBox("error", "Error in translation received status 402:" + result.error);
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else {
+                if (errorstate != "OK") {
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
+                    //alert("There has been some uncatched error: " + errorstate);
+                }
+            }
         }
         else if (transsel == "OpenAI") {
             result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
@@ -4619,71 +4619,71 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
             }
         }
         else if (transsel == "groq") {
-                 let editor = false;
-                 result = await groqTranslate(plural, destlang, record, apikeygroq, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                 if (result == "Error 401") {
-                           messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-                            // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
-                 }
-                 else if (result == "Error 403") {
-                          messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-                          //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                 }
-                 else if (result == "Error 429") {
-                      messageBox("error", "Error in translation received status 429 :");
-                     //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                     stop = true;
-                 }
-                 else {
-                            if (errorstate != "OK") {
-                                messageBox("error", "There has been some uncatched error: " + errorstate);
-                                //alert("There has been some uncatched error: " + errorstate);
-                            }
-                        }
+            let editor = false;
+            result = await groqTranslate(plural, destlang, record, apikeygroq, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+            }
+            else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else if (result == "Error 429") {
+                messageBox("error", "Error in translation received status 429 :");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+                stop = true;
+            }
+            else {
+                if (errorstate != "OK") {
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
+                    //alert("There has been some uncatched error: " + errorstate);
+                }
+            }
         }
 
         else if (transsel === "lingvanex") {
-                        let is_editor = true
-                        result = await translateWithLingvanex(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  spellCheckIgnore, is_editor, apikeyLingvanex);
-                    } 
+            let is_editor = true
+            result = await translateWithLingvanex(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyLingvanex);
+        }
         else if (transsel === "Ollama") {
             let is_editor = is_Editor
-            result = await translateWithOllama(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel,ollamaPrompt);
+            result = await translateWithOllama(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt);
             hideTranslationSpinner();
         }
         else if (transsel === "LMStudio") {
-                        let is_editor = false
-                        result = await translateWithLMStudio(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel,ollamaPrompt,LMStudioWait);
-                        hideTranslationSpinner();
-                        if (result == "NOK") {
-                            stop = true;
-                            return "stop"
-                         }
-                    } 
-         else if (transsel === "gemini") {
-                        let is_editor = false
-                        result = await translateWithGemini(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  spellCheckIgnore, is_editor, apikeyGemini,GeminiModel,GeminiPrompt);
-                         if (result == "NOK") {
-                            stop = true;
-                            return "stop"
-                         }
-             } 
-        else if (transsel == "Claude") {
-                let editor = true
-
-                // Translate
-             if (plural != "") {
-                 let originals = [plural]
-                    const results = await translateLineByLine(apikeyClaude, originals, openAiGloss,destlang, record, row, transtype, plural_line,locale, convertToLower, current, editor,ClaudePrompt, OpenAITone,replacePreVerb,spellCheckIgnore,  convertToLower, locale,OpenAItemp.ClaudModel);
-              
-                }
+            let is_editor = false
+            result = await translateWithLMStudio(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, LMStudioWait);
+            hideTranslationSpinner();
+            if (result == "NOK") {
+                stop = true;
+                return "stop"
             }
+        }
+        else if (transsel === "gemini") {
+            let is_editor = false
+            result = await translateWithGemini(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyGemini, GeminiModel, GeminiPrompt, OpenAITone);
+            if (result == "NOK") {
+                stop = true;
+                return "stop"
+            }
+        }
+        else if (transsel == "Claude") {
+            let editor = true
+
+            // Translate
+            if (plural != "") {
+                let originals = [plural]
+                const results = await translateLineByLine(apikeyClaude, originals, openAiGloss, destlang, record, row, transtype, plural_line, locale, convertToLower, current, editor, ClaudePrompt, OpenAITone, replacePreVerb, spellCheckIgnore, convertToLower, locale, OpenAItemp.ClaudModel);
+
+            }
+        }
     }
     else {
         // 21-06-2021 PSS fixed issue #86 no lookup was done for plurals
         // 17-08-2021 PSS additional fix #118 when translation is already present we only need the first part of the rowId
         // this should be set by processtransl
-        
+
         myTranslatedText = pretrans
         let rowId = row.split("-")[0];
         if (current.innerText == "current") {
@@ -4701,38 +4701,38 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 //textareaElem2.innerText = myTranslatedText;
                 textareaElem2.value = myTranslatedText;
             }
-            
+
             textareaElem3 = record.querySelector("textarea#translation_" + rowId + "_3");
             if (textareaElem3 != null) {
                 plural = plural + "_03"
                 let pretrans = await findTransline(plural, destlang);
                 myTranslatedText = pretrans
-               // textareaElem3.innerText = myTranslatedText;
+                // textareaElem3.innerText = myTranslatedText;
                 textareaElem3.value = myTranslatedText;
             }
 
             // Populate the second line in preview Plural
-           // if (prevstate != "current") {
+            // if (prevstate != "current") {
             let preview = document.querySelector("#preview-" + rowId + " td.translation");
             if (preview != null) {
-               // preview.innerText = myTranslatedText;
+                // preview.innerText = myTranslatedText;
                 //pss
                 //preview.innerHTML = myTranslatedText;
-               // preview.TextContent = myTranslatedText;
+                // preview.TextContent = myTranslatedText;
                 //preview.value = myTranslatedText;
                 var element1 = document.createElement("div");
                 element1.setAttribute("class", "trans_local_div");
                 element1.setAttribute("id", "trans_local_div");
-                    //PSS
+                //PSS
                 element1.appendChild(document.createTextNode(__("Local")));
                 preview.appendChild(element1);
-                }
-           // }
+            }
+            // }
         }
         else {
             // 30-10-2021 PSS added a fix for issue #154
             textareaElem1 = record.querySelector("#translation_" + rowId + "_0");
-           // textareaElem1.innerText = myTranslatedText;
+            // textareaElem1.innerText = myTranslatedText;
             textareaElem1.value = myTranslatedText;
             textareaElem1 = record.querySelector("#translation_" + rowId + "_1");
             //textareaElem1.innerText = myTranslatedText;
@@ -4755,7 +4755,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 let pretrans = await findTransline(plural, destlang);
                 if (pretrans != null) {
                     myTranslatedText = pretrans
-                   // textareaElem3.innerText = myTranslatedText;
+                    // textareaElem3.innerText = myTranslatedText;
                     textareaElem3.value = myTranslatedText;
                 }
             }
@@ -4792,7 +4792,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
     plural = pluralpresent.innerText;
     pretrans = await findTransline(plural, destlang);
     if (pretrans == "notFound") {
-         if (transsel == "LaraTrans") {
+        if (transsel == "LaraTrans") {
             is_editor = false
             const result = await translateWithLara(
                 plural,
@@ -4812,63 +4812,63 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 OpenAIPrompt,
                 openAiGloss,
                 mycontext
-                        );
-                    }
+            );
+        }
         else if (transsel == "LibreTrans") {
-                        is_editor = false
-                        result = await transLibre(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss)
-                    
+            is_editor = false
+            result = await transLibre(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss)
+
         }
         else if (transsel === "koboldCpp") {
-             let koboldUrl = "http://localhost:5001"
-             let editor = true;
-             result = await KoboldAITranslate(plural, destlang, record, koboldUrl, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-             if (errorstate != "OK") {
-                 messageBox("error", "KoboldCPP error: " + errorstate);
-             }
-         }
-         else if (transsel == "alibaba") {
-             let editor = false;
-             result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
-             if (result == "Error 401") {
-                 messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-             } else if (result == "Error 403") {
-                 messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-             } else {
-                 if (errorstate != "OK") {
-                     messageBox("error", "There has been some uncatched error: " + errorstate);
-                 }
-                 }
-            }   
+            let koboldUrl = "http://localhost:5001"
+            let editor = true;
+            result = await KoboldAITranslate(plural, destlang, record, koboldUrl, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+            if (errorstate != "OK") {
+                messageBox("error", "KoboldCPP error: " + errorstate);
+            }
+        }
+        else if (transsel == "alibaba") {
+            let editor = false;
+            result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+            } else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+            } else {
+                if (errorstate != "OK") {
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
+                }
+            }
+        }
         else if (transsel == "translation_io") {
-                        is_entry = true
-                        result = await translateWithGolinguist(plural, "nl-nl", record, row, apikeyTranslatio, replacePreVerb, spellCheckIgnore, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry)
-                        
+            is_entry = true
+            result = await translateWithGolinguist(plural, "nl-nl", record, row, apikeyTranslatio, replacePreVerb, spellCheckIgnore, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry)
+
         }
         else if (transsel == "NLPCloud") {
-                    let editor = true;
-                    result = await NLPCloudTranslate(plural, destlang, record, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", MistralSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                    if (result == "Error 401") {
-                            messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-                            // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
-                           stop = true
-                    }
-                    else if (result == "Error 403") {
-                            messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-                            stop = true
-                            //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                    }
-                    else {
-                            if (errorstate != "OK") {
-                                messageBox("error", "There has been some uncatched error: " + errorstate);
-                                //alert("There has been some uncatched error: " + errorstate);
-                                stop = true
-                            }
-                       }
+            let editor = true;
+            result = await NLPCloudTranslate(plural, destlang, record, apikeyNLP, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", MistralSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+                stop = true
+            }
+            else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                stop = true
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else {
+                if (errorstate != "OK") {
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
+                    //alert("There has been some uncatched error: " + errorstate);
+                    stop = true
+                }
+            }
         }
-         else if (transsel == "google") {
-             let is_entry=false
-             result = await googleTranslate(plural, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
+        else if (transsel == "google") {
+            let is_entry = false
+            result = await googleTranslate(plural, destlang, record, apikey, replacePreVerb, row, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
             if (errorstate == "Error 400") {
                 messageBox("error", __("API key not valid. Please pass a valid API key.<br>Please check your licence in the options!!!"));
                 //alert("API key not valid. Please pass a valid API key. \r\nPlease check your licence in the options!!!");
@@ -4884,7 +4884,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
         }
         else if (transsel == "deepl") {
             // 22-05-2022 PSS fixed issue #211, the original var was used instead of plural
-            result = await deepLTranslate(plural, destlang, record, apikeyDeepl, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, false,DeepLWait,mycontext);
+            result = await deepLTranslate(plural, destlang, record, apikeyDeepl, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, false, DeepLWait, mycontext);
             if (result == "Error 403") {
                 messageBox("error", __("Error in translation received status 403, authorisation refused.<br>Please check your licence in the options!!!"));
                 //alert("Error in translation received status 403, authorisation refused.\r\nPlease check your licence in the options!!!");
@@ -4926,71 +4926,71 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                     // break;
                 }
             }
-         }
-         else if (transsel == "deepseek") {
-                result = await translateWithDeepSeek(plural, destlang, record, apikeyDeepSeek, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, counter, OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss);
-                if (result == "Error 401") {
-                    messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-                    // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+        }
+        else if (transsel == "deepseek") {
+            result = await translateWithDeepSeek(plural, destlang, record, apikeyDeepSeek, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, counter, OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, false, openAiGloss);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+                // break;
+                stop = true;
+            }
+            else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else if (result == "Error 429") {
+                //messageBox("error", "Error in translation received status 429 :" + errorstate);
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+                stop = true;
+            }
+            else {
+                if (errorstate != "OK") {
+                    stop = true;
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
                     // break;
-                    stop = true;
-                }
-                else if (result == "Error 403") {
-                    messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-                    //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                }
-                else if (result == "Error 429") {
-                    //messageBox("error", "Error in translation received status 429 :" + errorstate);
-                    //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                    stop = true;
-                }
-                else {
-                    if (errorstate != "OK") {
-                        stop = true;
-                        messageBox("error", "There has been some uncatched error: " + errorstate);
-                        // break;
-                        //alert("There has been some uncatched error: " + errorstate);
-                    }
+                    //alert("There has been some uncatched error: " + errorstate);
                 }
             }
-            else if (transsel == "Mistral") {
-                        let editor = true;
-                        result = await MistralTranslate(plural, destlang, record, apikeyMistral, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", MistralSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                        if (result == "Error 401") {
-                            messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-                            // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
-                        }
-                        else if (result == "Error 403") {
-                            messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-                            //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                        }
-                        else {
-                            if (errorstate != "OK") {
-                                messageBox("error", "There has been some uncatched error: " + errorstate);
-                                //alert("There has been some uncatched error: " + errorstate);
-                            }
-                        }
         }
-                    else if (transsel == "openRouter") {
-                        let editor = false; 
-                        result = await openRouterTranslate(plural, destlang, record, apikeyOpenRouter, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                        if (result == "Error 401") {
-                            messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-                            // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
-                        }
-                        else if (result == "Error 403") {
-                            messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-                            //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                        }
-                        else {
-                            if (errorstate != "OK") {
-                                messageBox("error", "There has been some uncatched error: " + errorstate);
-                                //alert("There has been some uncatched error: " + errorstate);
-                            }
-                        }
+        else if (transsel == "Mistral") {
+            let editor = true;
+            result = await MistralTranslate(plural, destlang, record, apikeyMistral, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", MistralSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+            }
+            else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else {
+                if (errorstate != "OK") {
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
+                    //alert("There has been some uncatched error: " + errorstate);
+                }
+            }
+        }
+        else if (transsel == "openRouter") {
+            let editor = false;
+            result = await openRouterTranslate(plural, destlang, record, apikeyOpenRouter, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+            }
+            else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else {
+                if (errorstate != "OK") {
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
+                    //alert("There has been some uncatched error: " + errorstate);
+                }
+            }
         }
         else if (transsel == "OpenAI") {
-             result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
+            result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
 
             if (result == "Error 401") {
                 messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
@@ -5016,68 +5016,68 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 }
             }
         }
-         else if (transsel == "groq") {
-                 let editor = false;
-                 result = await groqTranslate(plural, destlang, record, apikeygroq, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                 if (result == "Error 401") {
-                           messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
-                            // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
-                 }
-                 else if (result == "Error 403") {
-                          messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
-                          //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                 }
-                 else if (result == "Error 429") {
-                     messageBox("error", "Error in translation received status 429 :");
-                     //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
-                    stop = true;
-                 }
-                 else {
-                            if (errorstate != "OK") {
-                                messageBox("error", "There has been some uncatched error: " + errorstate);
-                                //alert("There has been some uncatched error: " + errorstate);
-                            }
-                        }
-                  }
+        else if (transsel == "groq") {
+            let editor = false;
+            result = await groqTranslate(plural, destlang, record, apikeygroq, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
+            if (result == "Error 401") {
+                messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
+                // alert("Error in translation received status 401 \r\nThe request is not authorized because credentials are missing or invalid.");
+            }
+            else if (result == "Error 403") {
+                messageBox("error", "Error in translation received status 403 with readyState == 3<br>Language: " + destlang + " not supported!");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+            }
+            else if (result == "Error 429") {
+                messageBox("error", "Error in translation received status 429 :");
+                //alert("Error in translation received status 403 with readyState == 3 \r\nLanguage: " + language + " not supported!");
+                stop = true;
+            }
+            else {
+                if (errorstate != "OK") {
+                    messageBox("error", "There has been some uncatched error: " + errorstate);
+                    //alert("There has been some uncatched error: " + errorstate);
+                }
+            }
+        }
         else if (transsel === "lingvanex") {
-                  let is_editor = true
-                  result = await translateWithLingvanex(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  spellCheckIgnore, is_editor, apikeyLingvanex);
-                  
-         } 
-         else if (transsel === "gemini") {
             let is_editor = true
-                 result = await translateWithGemini(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  spellCheckIgnore, is_editor, apikeyGemini,GeminiModel,GeminiPrompt);
-                 if (result == "NOK") {
-                     stop = true;
-                     return "stop"
-                 }
-                       
-             } 
-        else if (transsel == "Claude") {
-                let editor = true
+            result = await translateWithLingvanex(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyLingvanex);
 
-                // Translate
-             if (plural != "") {
-                 let originals = [plural]
-                    const results = await translateLineByLine(apikeyClaude, originals, openAiGloss,destlang, record, row, transtype, plural_line,locale, convertToLower, current, editor,ClaudePrompt, OpenAITone,replacePreVerb,spellCheckIgnore,  convertToLower, locale,OpenAItemp,ClaudModel);
-                
-             }
+        }
+        else if (transsel === "gemini") {
+            let is_editor = true
+            result = await translateWithGemini(plural, destlang, record, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyGemini, GeminiModel, GeminiPrompt, OpenAITone);
+            if (result == "NOK") {
+                stop = true;
+                return "stop"
+            }
+
+        }
+        else if (transsel == "Claude") {
+            let editor = true
+
+            // Translate
+            if (plural != "") {
+                let originals = [plural]
+                const results = await translateLineByLine(apikeyClaude, originals, openAiGloss, destlang, record, row, transtype, plural_line, locale, convertToLower, current, editor, ClaudePrompt, OpenAITone, replacePreVerb, spellCheckIgnore, convertToLower, locale, OpenAItemp, ClaudModel);
+
+            }
         }
         else if (transsel === "Ollama") {
             let is_editor = is_Editor
-            result = await translateWithOllama(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel,ollamaPrompt);
-            hideTranslationSpinner();   
+            result = await translateWithOllama(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt);
+            hideTranslationSpinner();
         }
         else if (transsel === "LMStudio") {
-                let is_editor = false
-                result = await translateWithLMStudio(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower,  OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel,ollamaPrompt,LMStudioWait);
-                hideTranslationSpinner();
-                if (result == "NOK") {
-                    stop = true;
-                    return "stop"
-                    }
-                } 
-        
+            let is_editor = false
+            result = await translateWithLMStudio(plural, destlang, record, OpenAIPrompt, replacePreVerb, row, transtype, plural_line, formal, locale, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, LMStudioWait);
+            hideTranslationSpinner();
+            if (result == "NOK") {
+                stop = true;
+                return "stop"
+            }
+        }
+
     }
     else {
         // 21-06-2021 PSS fixed issue #86 no lookup was done for plurals
@@ -5114,14 +5114,14 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 previewElem.innerText = pretrans;
                 previewElem.TextContent = pretrans;
                 previewElem.value = pretrans;
-                    let myLi = document.querySelector("#preview-" + rowId + " .translation li:nth-of-type(2)");
-                    var element1 = document.createElement("div");
-                    element1.setAttribute("class", "trans_local_div");
-                    element1.setAttribute("id", "trans_local_div");
-                    //PSS
-                    element1.appendChild(document.createTextNode(__("Local")));
-                    myLi.appendChild(element1);
-                }
+                let myLi = document.querySelector("#preview-" + rowId + " .translation li:nth-of-type(2)");
+                var element1 = document.createElement("div");
+                element1.setAttribute("class", "trans_local_div");
+                element1.setAttribute("id", "trans_local_div");
+                //PSS
+                element1.appendChild(document.createTextNode(__("Local")));
+                myLi.appendChild(element1);
+            }
             //}
         }
         else {
@@ -5145,7 +5145,7 @@ async function handle_plural(plural, destlang, record, apikey, apikeyDeepl,apike
                 let pretrans = await findTransline(plural, destlang);
                 if (pretrans != null) {
                     translatedText = pretrans
-                   // textareaElem3.innerText = translatedText;
+                    // textareaElem3.innerText = translatedText;
                     textareaElem3.value = translatedText;
                 }
             }
@@ -5182,7 +5182,7 @@ function delay(ms) {
 async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosoft, apikeyKimi, apikeyOpenAI, apikeyMistral, apikeyClaude, apikeyDeepSeek, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, MistralSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, ClaudePrompt, ClaudeModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, BatchSize, KimiSelect, CerebrasSelect, laraAccessKeyId, laraAccessKeySecret, apikeyMeta, MetaSelect) {
 
     var myheader = document.querySelector('header');
-    
+
     progressbar = document.querySelector(".indeterminate-progress-bar");
     inprogressbar = document.querySelector(".indeterminate-progress-bar__progress")
     if (progressbar == null) {
@@ -5247,7 +5247,7 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             URL,                    // Cerebras endpoint URL (ignored for OpenAI) ← NEW
             BatchSize,
             apikeyMeta,
-            MetaSelect,  
+            MetaSelect,
             apikeyCerebras,
             CerebrasSelect
         );
@@ -5275,12 +5275,12 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
 
     else if (transsel == "kimi") {
         let is_editor = false
-        result = await translatePageKimi(destlang, apikeyKimi, OpenAIPrompt, formal, locale, convertToLower, editor, KimiSelect, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss,preTranslationReplace,postTranslationReplace)
-    
+        result = await translatePageKimi(destlang, apikeyKimi, OpenAIPrompt, formal, locale, convertToLower, editor, KimiSelect, OpenAItemp, spellCheckIgnore, OpenAITone, is_editor, openAiGloss, preTranslationReplace, postTranslationReplace)
+
     }
     else if (transsel == "koboldCpp") {
         let is_editor = false
-        let koboldUrl = "http://localhost:5001" 
+        let koboldUrl = "http://localhost:5001"
         result = await translatePageKobold(koboldUrl, OpenAIPrompt, transsel, destlang, preTranslationReplace, postTranslationReplace, formal, convertToLower, OpenAItemp, spellCheckIgnore, OpenAITone, openAiGloss, 5)
     }
     else if (transsel == "OpenAI") {
@@ -5338,11 +5338,11 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             apikeyOpenRouter, OpenAIPrompt, OpenRouterSelect,
             destlang, preTranslationReplace, postTranslationReplace,
             formal, convertToLower, is_editor, OpenAItemp,
-            spellCheckIgnore, OpenAITone, openAiGloss,BatchSize
-         );
+            spellCheckIgnore, OpenAITone, openAiGloss, BatchSize
+        );
     }
     else {
-       
+
         var vartime = 100;
         var stop = false;
         var editor = false;
@@ -5351,7 +5351,7 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
         const is_pte = document.querySelector("#bulk-actions-toolbar-top") !== null;
         const checkboxSelector = is_pte ? '.checkbox input' : '.myCheckBox input';
         const checkedCount = Array.from(document.querySelectorAll(checkboxSelector)).filter(e => e.checked).length;
-        
+
 
         if (transsel == "LMStudio") {
             result = await checkModelAndContinue(ollamaModel);
@@ -5360,7 +5360,7 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             }
         }
 
-      
+
         //console.debug("DeepL:",transsel,DeepLWait)
         else if (transsel == 'deepl') {
             timeout = 0
@@ -5406,12 +5406,12 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
                 setPostTranslationReplace(postTranslationReplace, formal);
                 //console.debug("preTranslationReplace:", preTranslationReplace)
                 setPreTranslationReplace(preTranslationReplace);
-                
+
                 myrecCount = document.querySelectorAll("tr.editor")
                 tableRecords = document.querySelectorAll("tr.editor div.editor-panel__left div.panel-content").length;
                 const translateButton = document.querySelector(".wptfNavBarCont a.translation-filler-button");
                 const progressbar = document.querySelector(".indeterminate-progress-bar");
-                
+
                 let counter = 0;
                 const currWindow = window.self;
                 if (checkedCount === 0) {
@@ -5682,8 +5682,8 @@ function check_span_missing(row, plural_line) {
             var ul = document.createElement("ul");
             ul.classList.add('ul-plural');
             preview.appendChild(ul);
-             //console.debug("ul found:",ul)
-             //ul.className = "ul-plural"
+            //console.debug("ul found:",ul)
+            //ul.className = "ul-plural"
             var li1 = document.createElement("li");
             li1.style.cssText = "text-align: -webkit-match-parent; padding-bottom: .2em; border-bottom: 1px dotted #72777c;";
             ul.appendChild(li1);
@@ -5697,65 +5697,65 @@ function check_span_missing(row, plural_line) {
             li1.appendChild(myspan1);
             myspan1.appendChild(document.createTextNode("empty"));
             // Also create the second li
-           var li2 = document.createElement("li");
-           ul.appendChild(li2);
-           // var small = document.createElement("small");
-           // li2.appendChild(small);
-           //small.appendChild(document.createTextNode("Plural:"));
-           //  var br = document.createElement("br");
-           //  li2.appendChild(br);
-           var myspan2 = document.createElement("span");
-           myspan2.className = "translation-text";
-           li2.appendChild(myspan2);
-           myspan2.appendChild(document.createTextNode("empty"));
-    }
-    }
-    else  {
-    previewElem = document.querySelector("#preview-" + row + " .translation.foreign-text li:nth-of-type(1)");
-    //console.debug("previewElem 5388:", previewElem)
-    if (previewElem == null) {
-        var ul = document.createElement("ul");
-        var li1 = document.createElement("li");
-        var small = document.createElement("small");
-        
-        small.appendChild(document.createTextNode("Singular:"));
-        li1.appendChild(small);
-        var br = document.createElement("br");
-        li1.appendChild(br);
-        ul.appendChild(li1)
-        var myspan1 = document.createElement("span");
-        myspan1.className = "translation-text";
-        li1.appendChild(myspan1);
-
-        // ul.classList.add('ul-plural');
-         var li2 = document.createElement("li");
-        var small = document.createElement("small");
-        
-        small.appendChild(document.createTextNode("Plural:"));
-        li2.appendChild(small);
-        var br = document.createElement("br");
-        li2.appendChild(br);
-        ul.appendChild(li2)
-        var myspan1 = document.createElement("span");
-        myspan1.className = "translation-text";
-        li2.appendChild(myspan1);
-        preview.appendChild(ul);
+            var li2 = document.createElement("li");
+            ul.appendChild(li2);
+            // var small = document.createElement("small");
+            // li2.appendChild(small);
+            //small.appendChild(document.createTextNode("Plural:"));
+            //  var br = document.createElement("br");
+            //  li2.appendChild(br);
+            var myspan2 = document.createElement("span");
+            myspan2.className = "translation-text";
+            li2.appendChild(myspan2);
+            myspan2.appendChild(document.createTextNode("empty"));
+        }
     }
     else {
+        previewElem = document.querySelector("#preview-" + row + " .translation.foreign-text li:nth-of-type(1)");
+        //console.debug("previewElem 5388:", previewElem)
+        if (previewElem == null) {
+            var ul = document.createElement("ul");
+            var li1 = document.createElement("li");
+            var small = document.createElement("small");
 
-   
-    //console.debug("ul found:", ul)
-    var li2 = document.createElement("li");
-    // PSS 123
-    var br = document.createElement("br");
-    // li2.appendChild(br);
-    var myspan2 = document.createElement("span");
-    myspan2.className = "translation-text";
-    // li2.appendChild(myspan2);
-    previewElem.appendChild(myspan2)
-    
-    }
- 
+            small.appendChild(document.createTextNode("Singular:"));
+            li1.appendChild(small);
+            var br = document.createElement("br");
+            li1.appendChild(br);
+            ul.appendChild(li1)
+            var myspan1 = document.createElement("span");
+            myspan1.className = "translation-text";
+            li1.appendChild(myspan1);
+
+            // ul.classList.add('ul-plural');
+            var li2 = document.createElement("li");
+            var small = document.createElement("small");
+
+            small.appendChild(document.createTextNode("Plural:"));
+            li2.appendChild(small);
+            var br = document.createElement("br");
+            li2.appendChild(br);
+            ul.appendChild(li2)
+            var myspan1 = document.createElement("span");
+            myspan1.className = "translation-text";
+            li2.appendChild(myspan1);
+            preview.appendChild(ul);
+        }
+        else {
+
+
+            //console.debug("ul found:", ul)
+            var li2 = document.createElement("li");
+            // PSS 123
+            var br = document.createElement("br");
+            // li2.appendChild(br);
+            var myspan2 = document.createElement("span");
+            myspan2.className = "translation-text";
+            // li2.appendChild(myspan2);
+            previewElem.appendChild(myspan2)
+
+        }
+
     }
 
 }
@@ -5778,23 +5778,23 @@ async function checkEntry(rowId, postTranslationReplace, formal, convertToLower,
     let text = editor.querySelector("textarea.foreign-text").value;
     let checkTranslateButton = await document.querySelector(`#editor-${rowId} .checktranslation-entry-my-button`)
     checkTranslateButton.className = "checktranslation-entry-my-button"
-    if (toBoolean(DebugMode)) console.debug("Checkentry before replace:" ,text);
+    if (toBoolean(DebugMode)) console.debug("Checkentry before replace:", text);
     translatedText = replaceVerbInTranslation(original, text, replaceVerb, debug = false, formal)
     // posprocess the translation
     translatedText = postProcessTranslation(original, translatedText, replaceVerb, translatedText, "checkEntry", convertToLower, spellCheckIgnore, locale);
-    if (toBoolean(DebugMode)) console.debug("Checkentry before replace:" ,translatedText);
+    if (toBoolean(DebugMode)) console.debug("Checkentry before replace:", translatedText);
     translatedText = replaceVerbInTranslation(original, translatedText, replaceVerb, debug = false, formal)
-    if (toBoolean(DebugMode)) console.debug("Checkentry after replace:" ,translatedText);
+    if (toBoolean(DebugMode)) console.debug("Checkentry after replace:", translatedText);
     textareaElem = editor.querySelector("textarea.foreign-text");
     if (textareaElem != null && typeof textareaElem != "undefined") {
         textareaElem.innerText = translatedText;
         textareaElem.value = translatedText;
-        textareaElem.textContent =translatedText
+        textareaElem.textContent = translatedText
         requestAnimationFrame(() => {
             textareaElem.style.height = "auto";
             textareaElem.style.height = textareaElem.scrollHeight + "px";
         });
-        
+
     }
     //preview_textElem[0].innerHTML = translatedText
     preview_textElem[0].TextContent = translatedText
@@ -5834,7 +5834,7 @@ async function setLowerCase(rowId, spellCheckIgnore) {
         requestAnimationFrame(() => {
             textareaElem.style.height = "auto";
         });
-        
+
         //textareaElem.style.height = textareaElem.scrollHeight + "px";
         // We need to get the original of the plural
         plural = await editor.querySelector(`#editor-${rowId} .source-string__plural span.original-raw`);
@@ -5857,7 +5857,7 @@ async function setLowerCase(rowId, spellCheckIgnore) {
 // 2. Added `koboldCpp` branch in the singular block (after "LMStudio")
 // 3. Added `koboldCpp` branch in the plural block (after "LMStudio")
 
-async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikeyDeepSeek, apikeyTranslatio, apikeyMicrosoft, apikeyOpenAI, apikeyMistral, apikeyClaude, apikeyKimi, apikeyNLP, OpenAIPrompt, ClaudePrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, MistralSelect, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, openAiGloss, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, KimiSelect, CerebrasSelect, koboldUrl,apikeylara_accessKeyId,lara_accessKeySecret,apikeyMeta, MetaSelect) {
+async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikeyDeepSeek, apikeyTranslatio, apikeyMicrosoft, apikeyOpenAI, apikeyMistral, apikeyClaude, apikeyKimi, apikeyNLP, OpenAIPrompt, ClaudePrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, MistralSelect, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, openAiGloss, ClaudModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, KimiSelect, CerebrasSelect, koboldUrl, apikeylara_accessKeyId, lara_accessKeySecret, apikeyMeta, MetaSelect) {
     var translateButton;
     var result;
     var DeepLWait = 0;
@@ -5871,7 +5871,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
             return
         }
     }
-     
+
     if (transsel == "LibreTrans") {
         const libreRunning = await isLibreTranslateRunning();
         if (libreRunning) {
@@ -5956,7 +5956,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         let editor = true;
                         let URL = "https://api.meta.ai/v1/chat/completions";
 
-                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext,apikeyMeta,MetaSelect,apikeyCerebras);
+                        result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -5970,7 +5970,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     if (transsel == "cerebras") {
                         let editor = true;
                         let URL = "https://api.cerebras.ai/v1/chat/completions";
-                        
+
                         result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
@@ -6012,7 +6012,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
                     else if (transsel == "alibaba") {
                         let editor = true;
-                        
+
                         result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
@@ -6043,7 +6043,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         deepLTranslate(original, destlang, e, apikeyDeepl, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry, DeepLWait, mycontext)
                     }
                     else if (transsel == "microsoft") {
-                        result = await microsoftTranslate(original, destlang, e, apikeyMicrosoft, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, spellCheckIgnore,openAiGloss);
+                        result = await microsoftTranslate(original, destlang, e, apikeyMicrosoft, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, spellCheckIgnore, openAiGloss);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6069,10 +6069,10 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
 
                     else if (transsel == "kimi") {
-                       
+
                         let editor = true;
                         result = await KimiTranslate(original, destlang, e, apikeyKimi, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", KimiSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
-                        
+
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6085,7 +6085,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
                     else if (transsel == "OpenAI") {
                         let editor = true;
-                        
+
                         result = await getTransOpenAI(original, destlang, e, apikeyOpenAI, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, transsel, URL, mycontext, apikeyMeta, MetaSelect, apikeyCerebras, CerebrasSelect);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
@@ -6161,7 +6161,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
                     else if (transsel === "gemini") {
                         let is_editor = true
-                        result = await translateWithGemini(original, destlang, e, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyGemini, GeminiModel, GeminiPrompt);
+                        result = await translateWithGemini(original, destlang, e, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyGemini, GeminiModel, GeminiPrompt, OpenAITone);
                     }
                     else if (transsel === "Ollama") {
                         let is_editor = true
@@ -6177,8 +6177,8 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     else if (transsel === "koboldCpp") {
                         let editor = true;
                         koboldUrl = "http://localhost:5001",
-                        result = await KoboldAITranslate(original, destlang, e, koboldUrl, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, mycontext);
-               
+                            result = await KoboldAITranslate(original, destlang, e, koboldUrl, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, mycontext);
+
                         if (errorstate != "OK") {
                             messageBox("error", "KoboldCPP error: " + errorstate);
                         }
@@ -6277,7 +6277,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         result = await translateWithGolinguist(original, "nl-nl", e, rowId, apikeyTranslatio, replacePreVerb, spellCheckIgnore, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, is_entry)
                     }
                     else if (transsel == "google") {
-                        is_entry=false
+                        is_entry = false
                         result = await googleTranslate(original, destlang, e, apikey, replacePreVerb, rowId, transtype, plural_line, locale, convertToLower, spellCheckIgnore, deeplGlossary, is_entry);
                         if (errorstate == "Error 400") {
                             messageBox("error", __("API key not valid. Please pass a valid API key.<br>Please check your licence in the options!!!"));
@@ -6288,7 +6288,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                         }
                     }
                     else if (transsel == "deepl") {
-                        result = await deepLTranslate(original, destlang, e, apikeyDeepl, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, false,DeepLWait,mycontext);
+                        result = await deepLTranslate(original, destlang, e, apikeyDeepl, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, DeeplFree, spellCheckIgnore, deeplGlossary, false, DeepLWait, mycontext);
                         if (result == "Error 403") {
                             messageBox("error", __("Error in translation received status 403, authorisation refused.<br>Please check your licence in the options!!!"));
                         } else if (result == 'Error 404') {
@@ -6356,7 +6356,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
                     else if (transsel == "openRouter") {
                         let editor = true;
-                        
+
                         result = await openRouterTranslate(original, destlang, e, apikeyOpenRouter, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenRouterSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
@@ -6383,7 +6383,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
                     else if (transsel == "groq") {
                         let editor = true;
-                        result = await groqTranslate(original, destlang, e, apikeygroq, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss,mycontext);
+                        result = await groqTranslate(original, destlang, e, apikeygroq, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", groqSelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, mycontext);
                         if (result == "Error 401") {
                             messageBox("error", __("Error in translation received status 401<br>The request is not authorized because credentials are missing or invalid."));
                         } else if (result == "Error 403") {
@@ -6405,7 +6405,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     }
                     else if (transsel === "gemini") {
                         let is_editor = true
-                        result = await translateWithGemini(original, destlang, e, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyGemini, GeminiModel, GeminiPrompt);
+                        result = await translateWithGemini(original, destlang, e, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, spellCheckIgnore, is_editor, apikeyGemini, GeminiModel, GeminiPrompt, OpenAITone);
                     }
                     else if (transsel === "Ollama") {
                         let is_editor = true
@@ -6421,7 +6421,7 @@ async function translateEntry(rowId, apikey, apikeyCerebras, apikeyDeepl, apikey
                     else if (transsel === "koboldCpp") {
                         let editor = true;
                         koboldUrl = "http://localhost:5001",
-                            result = await KoboldAITranslate(original, destlang, e, koboldUrl, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss,mycontext);
+                            result = await KoboldAITranslate(original, destlang, e, koboldUrl, OpenAIPrompt, replacePreVerb, rowId, transtype, plural_line, formal, locale, convertToLower, editor, "1", OpenAISelect, OpenAItemp, spellCheckIgnore, OpenAITone, "editor", openAiGloss, mycontext);
                         if (errorstate != "OK") {
                             messageBox("error", "KoboldCPP error: " + errorstate);
                         }
@@ -6531,7 +6531,7 @@ async function saveLocal() {
                         // else we need to select the save button
                         // editor.querySelector(".translation-actions__save").click();
                         // PSS confirm the message for dismissal
-                        waitForMyElement('.gp-js-message', 1000,"5271")
+                        waitForMyElement('.gp-js-message', 1000, "5271")
                             .then(element => {
                                 // element.click();
                                 // Do something with the element
@@ -6612,7 +6612,7 @@ function walkThroughTable(selector, interval) {
                                 autoCopyClipBoard = false;
                                 let bulk_save = preview.querySelector(".tf-save-button");
                                 bulk_save.click();
-                                waitForMyElement('.gp-js-message', 300,"5359")
+                                waitForMyElement('.gp-js-message', 300, "5359")
                             }
                         }
                     }
@@ -6621,7 +6621,7 @@ function walkThroughTable(selector, interval) {
             });
             clearTimeout(walkThroughId)
         }, interval);
-        
+
         resolve("Ready")
     });
 }
@@ -6731,12 +6731,12 @@ function hideUntranslatedPreviewRows() {
             const match = id.match(/^preview-(\d+)(?:-(\d+))?$/);
             // Hide the row if it doesn't have the second number
             if (match && !match[2]) {
-               row.style.removeProperty("display");
+                row.style.removeProperty("display");
                 row.style.display = "none";
                 row.style.display = "hidden";
             }
         });
-    },100)
+    }, 100)
 }
 
 /* ---------- Improved bulkSave + saveLocal_2 (drop-in replacement) ---------- */
@@ -7040,7 +7040,7 @@ function waitForMyElement(selector, timeout, line) {
                 //reject(new Error(`Timeout (${timeout} ms) exceeded while waiting for element with selector "${selector}"`));
             } else {
                 // Element not found, check again after a short delay
-               waitTimeoutID = setTimeout(checkElement, 300); // Check again after 150 milliseconds
+                waitTimeoutID = setTimeout(checkElement, 300); // Check again after 150 milliseconds
             }
         }
 
@@ -7203,7 +7203,7 @@ function highlight(elem, keywords, caseSensitive = false, cls = 'highlight') {
 }
 
 //# This function processes the result of the fetch
-async function processTransl (original, translatedText, language, record, rowId, transtype, plural_line, locale, convertToLower, current) {
+async function processTransl(original, translatedText, language, record, rowId, transtype, plural_line, locale, convertToLower, current) {
     var result;
     var myRowId = rowId;
     var previousCurrent = current
@@ -7224,7 +7224,7 @@ async function processTransl (original, translatedText, language, record, rowId,
     //console.debug("formal:", formal)
     if (toBoolean(DebugMode)) {
         console.debug("processTransl translatedText:", translatedText)
-        console.debug("processTransl ends with blank:",translatedText.endsWith(" "))
+        console.debug("processTransl ends with blank:", translatedText.endsWith(" "))
         console.debug("processTransl record:", record)
         console.debug("processTransl rowId:", myRowId)
         console.debug("processTransl transtype:", transtype)
@@ -7244,7 +7244,7 @@ async function processTransl (original, translatedText, language, record, rowId,
         mytranslatedText = translatedText
     }
     //console.debug("processTransl mytranslatedText:", mytranslatedText)
-  
+
     if (transtype == "single") {
         let isPlural = false
         //console.debug("processTransl:",record)
@@ -7258,17 +7258,17 @@ async function processTransl (original, translatedText, language, record, rowId,
             textareaElem.style.height = "auto"
             textareaElem.style.height = textareaElem.scrollHeight + "px";
         });
-        
+
         // We need to activate the cursor again obviously
         let inputId = `translation_${myRowId}_0`
         const inputElement = document.getElementById(inputId);
         if (inputElement) {
             inputElement.focus();    // Focus the input to show the cursor
         }
-       
+
         preview = await getPreview(rowId)
         //console.debug("preview:", preview)
-         if (typeof preview != "undefined" && preview != null) {
+        if (typeof preview != "undefined" && preview != null) {
             td_preview = preview.querySelector("td.translation");
         }
         else {
@@ -7291,7 +7291,7 @@ async function processTransl (original, translatedText, language, record, rowId,
             process_current.value = "transFill"
 
         }
-        
+
         let prevcurrentClass = preview;
         prevcurrentClass.classList.replace("no-translations", "has-translations");
         if (translatedText != "No suggestions") {
@@ -7305,7 +7305,7 @@ async function processTransl (original, translatedText, language, record, rowId,
 
         let leftPanel = await document.querySelector(`#editor-${rowId} .editor-panel__left`)
         result = await validateEntry(language, textareaElem, "", false, myRowId, locale, record, false, DefGlossary);
-        
+
         remove_all_gloss(leftPanel, preview, isPlural, rowId)
         mark_glossary(leftPanel, result.toolTip, mytranslatedText, rowId, false)
         await mark_preview(preview, result.toolTip, mytranslatedText, rowId, false, 0)
@@ -7316,7 +7316,7 @@ async function processTransl (original, translatedText, language, record, rowId,
             else {
                 document.querySelector("#preview-" + rowId + " td input").checked = false;
             }
-        }   
+        }
     }
     else {
         // PSS 09-04-2021 added populating plural text
@@ -7332,13 +7332,13 @@ async function processTransl (original, translatedText, language, record, rowId,
             if (typeof newrow == "undefined") {
                 //if (transtype != "single") {
                 //    previewElem = document.querySelector("#preview-" + myRowId + " li:nth-of-type(1) .translation-text");
-                 //   if (previewElem == null) {
-                  //      check_span_missing(myRowId, plural_line);
-                  //  }
-               // }
+                //   if (previewElem == null) {
+                //      check_span_missing(myRowId, plural_line);
+                //  }
+                // }
                 if (plural_line == 1) {
                     // We need to make sure the spans are present in the preview, otherwise we will not be able to update the preview text
-                   await check_span_missing(myRowId, plural_line);
+                    await check_span_missing(myRowId, plural_line);
                     //populate plural line if not already translated, so we can take original rowId
                     textareaElem1 = document.querySelector("textarea#translation_" + myRowId + "_0");
                     textareaElem1.innerText = mytranslatedText;
@@ -7354,16 +7354,16 @@ async function processTransl (original, translatedText, language, record, rowId,
 
                     //console.debug("previewElem:",previewElem)
                     if (previewElem != null) {
-                       previewElem.innerText = mytranslatedText;
-                       //previewElem.innerHTML = mytranslatedText;
-                       previewElem.value = mytranslatedText;
+                        previewElem.innerText = mytranslatedText;
+                        //previewElem.innerHTML = mytranslatedText;
+                        previewElem.value = mytranslatedText;
                     }
-                   // result = await validateEntry(language, textareaElem1, "", "", myRowId, locale, record, true, DefGlossary);
+                    // result = await validateEntry(language, textareaElem1, "", "", myRowId, locale, record, true, DefGlossary);
                     if (textareaElem2 != null) {
                         await mark_preview(preview, result.toolTip, textareaElem2.textContent, myRowId, true, plural_line)
                     }
                     else if (textareaElem3 != null) {
-                       await mark_preview(preview, result.toolTip, textareaElem3.textContent, myRowId, true, plural_line)
+                        await mark_preview(preview, result.toolTip, textareaElem3.textContent, myRowId, true, plural_line)
                     }
                     else if (textareaElem4 != null) {
                         await mark_preview(preview, result.toolTip, textareaElem4.textContent, myRowId, true, plural_line)
@@ -7373,7 +7373,7 @@ async function processTransl (original, translatedText, language, record, rowId,
                     // Select the second li
                     await check_span_missing(myRowId, plural_line);
                     const root = document.querySelector("#preview-" + myRowId);
-                    
+
                     // in de plural_line == 2 tak:
                     const translationSpans = document.querySelectorAll(
                         "#preview-" + myRowId + " td.translation .translation-text"
@@ -7381,9 +7381,9 @@ async function processTransl (original, translatedText, language, record, rowId,
                     //console.debug("preview:",translationSpans)
                     //console.debug("translationSpans:", translationSpans.length, translationSpans,plural_line)
                     // 20-11-2026 We need to add 1 to the found preview otherwise the single line will be updated instead of the plural line, but if the label "locale" is present, then we need to subtract 1 from the found preview
-                    let previewElem2 = translationSpans[plural_line] +1|| null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
+                    let previewElem2 = translationSpans[plural_line] + 1 || null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
                     if (previewElem2 == null) {
-                       let previewElem2 = translationSpans[plural_line] -1|| null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
+                        let previewElem2 = translationSpans[plural_line] - 1 || null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
 
                     }
                     //console.debug("plural_line:", plural_line, "previewElem2:", previewElem2) 
@@ -7430,14 +7430,14 @@ async function processTransl (original, translatedText, language, record, rowId,
                     if (textareaElem2 != null) {
                         await mark_preview(preview, result.toolTip, textareaElem2.textContent, myRowId, true, plural_line)
                     }
-                    else if (textareaElem3 != null) {           
+                    else if (textareaElem3 != null) {
                         await mark_preview(preview, result.toolTip, textareaElem3.textContent, myRowId, true, plural_line)
                     }
                     else if (textareaElem4 != null) {
                         await mark_preview(preview, result.toolTip, textareaElem4.textContent, myRowId, true, plural_line)
                     }
                 }
-             
+
             }
             else {
                 plural_row = myRowId.split("-")[0];
@@ -7479,13 +7479,13 @@ async function processTransl (original, translatedText, language, record, rowId,
                     // the below code is for Russion plural handling
                     textareaElem2 = f.querySelector("textarea#translation_" + plural_row + "_2");
                     if (textareaElem2 != null) {
-                       // textareaElem2 = document.querySelector("textarea#translation_" + myRowId + "_2");
+                        // textareaElem2 = document.querySelector("textarea#translation_" + myRowId + "_2");
                         textareaElem2.innerText = mytranslatedText;
                         textareaElem2.value = mytranslatedText;
                     }
                     textareaElem3 = f.querySelector("textarea#translation_" + plural_row + "_3");
                     if (textareaElem3 != null) {
-                       // textareaElem3 = document.querySelector("textarea#translation_" + myRowId + "_3");
+                        // textareaElem3 = document.querySelector("textarea#translation_" + myRowId + "_3");
                         textareaElem3.innerText = mytranslatedText;
                         textareaElem3.value = mytranslatedText;
                     }
@@ -7505,7 +7505,7 @@ async function processTransl (original, translatedText, language, record, rowId,
                             span.className = "translation-text";
                             span.textContent = mytranslatedText;
                             li.appendChild(span);
-                             }
+                        }
                     }
                 }
             }
@@ -7571,21 +7571,21 @@ async function processTransl (original, translatedText, language, record, rowId,
     previousCurrent.innerText = "transFill";
     previousCurrent.value = "transFill";
     const duration = ((Date.now() - start) / 1000).toFixed(2);
-    if (toBoolean(DebugMode)) console.debug("processtransl is finished: ",duration, " "+mytranslatedText);
+    if (toBoolean(DebugMode)) console.debug("processtransl is finished: ", duration, " " + mytranslatedText);
     return "OK";
 }
 
 
 function processPlaceholderSpaces(originalPreProcessed, translatedText) {
     if (!originalPreProcessed) return translatedText;
-    
+
     // Match both DeepL (<x id="var0"/>) and Google ([0]) style placeholders
     const placeholderRegex = /<x id="var\d+"\/>|\[\d+\]/g;
 
     const orgMatches = [...originalPreProcessed.matchAll(placeholderRegex)].map(m => {
         const index = m.index;
         return {
-            placeholder:  m[0],
+            placeholder: m[0],
             leadingSpace:
                 index > 0 &&
                 originalPreProcessed[index - 1] === ' ',
@@ -7619,7 +7619,7 @@ function processPlaceholderSpaces(originalPreProcessed, translatedText) {
         }
 
         // ---- Trailing space ----
-        const endPos    = transIndex + placeholder.length;
+        const endPos = transIndex + placeholder.length;
         const hasTrailing = endPos < result.length && result[endPos] === ' ';
 
         if (trailingSpace && !hasTrailing && endPos < result.length) {
@@ -7660,7 +7660,7 @@ function good_workingprocessPlaceholderSpaces(originalPreProcessed, translatedTe
         let transIndex = result.indexOf(placeholder);
         if (transIndex === -1) continue;
 
-      //  console.debug(`DEBUG Placeholder ${placeholder}: "${result}"`);
+        //  console.debug(`DEBUG Placeholder ${placeholder}: "${result}"`);
 
         // ---- Leading space ----
         const hasLeading = transIndex > 0 && result[transIndex - 1] === ' ';
@@ -7863,7 +7863,7 @@ async function bulkSaveToLocal() {
                 myWindow: currWindow
             }).then(async (e) => {
                 if (e == ("confirm")) {
-                    setmyCheckBox(e );
+                    setmyCheckBox(e);
                     counter = saveToLocal();
                     cuteAlert({
                         type: "info",
@@ -7930,14 +7930,14 @@ async function saveToLocal() {
     return counter;
 }
 
-async function onCopySuggestionClicked(target,rowId,replaceVerb) {
+async function onCopySuggestionClicked(target, rowId, replaceVerb) {
     chrome.storage.local.get(["postTranslationReplace", "convertToLower", "spellCheckIgnore", "ForceFormal"], async function (data) {
         var translatedText = ""
         var textareaElem
         locale = checkLocale();
         let formal = checkFormal(false);
-        var editor =""
-       
+        var editor = ""
+
         let convertToLower = data.convertToLower
         let spellCheckIgnore = data.spellCheckIgnore
         // Tiny sleep to make sure the text is copied
@@ -7957,18 +7957,18 @@ async function onCopySuggestionClicked(target,rowId,replaceVerb) {
         else {
             translatedText = text
         }
-        translatedText = await  postProcessTranslation(original, translatedText, replaceVerb, translatedText, "checkEntry", convertToLower, spellCheckIgnore, locale);
-       
+        translatedText = await postProcessTranslation(original, translatedText, replaceVerb, translatedText, "checkEntry", convertToLower, spellCheckIgnore, locale);
+
         if (textareaElem != null && typeof textareaElem != "undefined") {
-          textareaElem.innerText = translatedText;
-          textareaElem.value = translatedText;
-          textareaElem.textContent =translatedText
-          requestAnimationFrame(() => {
-            textareaElem.style.height = "auto";
-            textareaElem.style.height = textareaElem.scrollHeight + "px";
-           });
+            textareaElem.innerText = translatedText;
+            textareaElem.value = translatedText;
+            textareaElem.textContent = translatedText
+            requestAnimationFrame(() => {
+                textareaElem.style.height = "auto";
+                textareaElem.style.height = textareaElem.scrollHeight + "px";
+            });
         }
-        
+
         current = "untranslated"
         rowId = rowId.replace("editor-", "")
         result = await validate(locale, original, translatedText, locale, false, rowId, false, DefGlossary);
@@ -7977,18 +7977,18 @@ async function onCopySuggestionClicked(target,rowId,replaceVerb) {
         // Click listener on textarea
         textareaElem.addEventListener("click", (target) => {
             //if (detail_glossary) {
-                let lp = document.querySelector(`#editor-${rowId} .editor-panel__left`);
+            let lp = document.querySelector(`#editor-${rowId} .editor-panel__left`);
             start_editor_mutation_server(textareaElem, "Details", lp);
-           // }
+            // }
             StartObserver = true;
         });
     })
 }
 
 async function copyOrgRecords(event) {
-     if (event) {
+    if (event) {
         event.preventDefault();
-     }
+    }
     var counter = 0;
     var row;
     RecCount = 0;
@@ -8004,12 +8004,12 @@ async function copyOrgRecords(event) {
         if (typeof checkset != 'undefined') {
             if (checkset != null) {
                 if (checkset.checked) {
-                   let rowfound = preview.id;
-                   row = rowfound.split("-")[1];
-                   let newrow = rowfound.split("-")[2];
-                   if (typeof newrow != "undefined") {
-                            newrowId = row.concat("-", newrow);
-                            row = newrowId;
+                    let rowfound = preview.id;
+                    row = rowfound.split("-")[1];
+                    let newrow = rowfound.split("-")[2];
+                    if (typeof newrow != "undefined") {
+                        newrowId = row.concat("-", newrow);
+                        row = newrowId;
                     }
                     let original = document.querySelector(`#editor-${row} div.editor-panel__left div.panel-content .original`).textContent;
                     let originalForeighn = document.querySelector(`#editor-${row} div.editor-panel__left div.panel-content .translation-wrapper .foreign-text`);
@@ -8022,13 +8022,13 @@ async function copyOrgRecords(event) {
                     // we need to set the status to "transfill to be able to save it"
                     let currec = document.querySelector(`#editor-${row} div.editor-panel__left div.panel-header`);
                     if (currec != null) {
-                       var current = currec.querySelector("span.panel-header__bubble");
-                       current.innerText = "transFill";
+                        var current = currec.querySelector("span.panel-header__bubble");
+                        current.innerText = "transFill";
                     }
                     // Set the preview to waiting
                     mark_as_translated(row, current, true, preview);
                     counter++;
-                       
+
                 }
             }
         }
@@ -8037,7 +8037,7 @@ async function copyOrgRecords(event) {
     if (RecCount != 0) {
         let errMessage = __("Records are processed: ")
         let infoMessage = __("Bulk copy originals<br> Select Confirm to save them")
-       await cuteAlert({
+        await cuteAlert({
             type: "question",
             title: infoMessage,
             message: errMessage + RecCount,
@@ -8064,84 +8064,84 @@ async function copyOrgRecords(event) {
             cancelText: "Cancel",
             myWindow: currWindow
         })
-       // alert("Debug: keuzebox is net getoond. Keuze = e")
-     }
+        // alert("Debug: keuzebox is net getoond. Keuze = e")
+    }
 }
 
 function checkBlankLabels() {
-  const rows = document.querySelectorAll(".preview.status-waiting");
-  //console.debug("checkBlankLabels rows:", rows);
-  rows.forEach(row => {
-    const originalText = row.querySelector(".original-text")?.textContent ?? "";
-    const previewText = row.querySelector(".translation-text")?.textContent ?? "";
+    const rows = document.querySelectorAll(".preview.status-waiting");
+    //console.debug("checkBlankLabels rows:", rows);
+    rows.forEach(row => {
+        const originalText = row.querySelector(".original-text")?.textContent ?? "";
+        const previewText = row.querySelector(".translation-text")?.textContent ?? "";
 
-    const origStartsWithBlank = originalText.startsWith(" ");
-    const origEndsWithBlank = originalText.endsWith(" ");
-    const previewStartsWithBlank = previewText.startsWith(" ");
-    const previewEndsWithBlank = previewText.endsWith(" ");
+        const origStartsWithBlank = originalText.startsWith(" ");
+        const origEndsWithBlank = originalText.endsWith(" ");
+        const previewStartsWithBlank = previewText.startsWith(" ");
+        const previewEndsWithBlank = previewText.endsWith(" ");
 
-    const origEndsWithPeriod = originalText.endsWith(".");
-    const previewEndsWithPeriod = previewText.endsWith(".");
+        const origEndsWithPeriod = originalText.endsWith(".");
+        const previewEndsWithPeriod = previewText.endsWith(".");
 
-    const origEndsWithQuestion = originalText.endsWith("?");
-    const previewEndsWithQuestion = previewText.endsWith("?");
+        const origEndsWithQuestion = originalText.endsWith("?");
+        const previewEndsWithQuestion = previewText.endsWith("?");
 
-    const origEndsWithExclamation = originalText.endsWith("!");
-    const previewEndsWithExclamation = previewText.endsWith("!");
+        const origEndsWithExclamation = originalText.endsWith("!");
+        const previewEndsWithExclamation = previewText.endsWith("!");
 
-    const labels = [];
+        const labels = [];
 
-    if (origStartsWithBlank && !previewStartsWithBlank) {
-      labels.push("Missing start blank in preview");
-    }
-    if (!origStartsWithBlank && previewStartsWithBlank) {
-      labels.push("Additional blank at start");
-    }
-    if (origEndsWithBlank && !previewEndsWithBlank) {
-      labels.push("Missing blank at the end");
-    }
-    if (!origEndsWithBlank && previewEndsWithBlank) {
-      labels.push("Additional blank at the end");
-    }
-    if (origEndsWithPeriod && !previewEndsWithPeriod) {
-      labels.push("Missing period in preview");
-    }
-    if (!origEndsWithPeriod && previewEndsWithPeriod) {
-      labels.push("Additional period in preview");
-    }
-    if (origEndsWithQuestion && !previewEndsWithQuestion) {
-      labels.push("Missing question mark in preview");
-    }
-    if (!origEndsWithQuestion && previewEndsWithQuestion) {
-      labels.push("Additional question mark in preview");
-    }
-    if (origEndsWithExclamation && !previewEndsWithExclamation) {
-      labels.push("Missing exclamation mark in preview");
-    }
-    if (!origEndsWithExclamation && previewEndsWithExclamation) {
-      labels.push("Additional exclamation mark in preview");
-    }
-    //console.debug("checkBlankLabels labels:", labels);
-      const translationSpan = row.querySelector(".translation-text");
-      if (translationSpan && labels.length > 0) {
-          const labelsContainer = document.createElement("span");
-          labelsContainer.className = "blank-labels";
-          labelsContainer.style.cssText = "display:inline-block; background-color:#fff3cd; color:#856404; padding:2px 6px; border-radius:4px; font-size:0.85em;";
+        if (origStartsWithBlank && !previewStartsWithBlank) {
+            labels.push("Missing start blank in preview");
+        }
+        if (!origStartsWithBlank && previewStartsWithBlank) {
+            labels.push("Additional blank at start");
+        }
+        if (origEndsWithBlank && !previewEndsWithBlank) {
+            labels.push("Missing blank at the end");
+        }
+        if (!origEndsWithBlank && previewEndsWithBlank) {
+            labels.push("Additional blank at the end");
+        }
+        if (origEndsWithPeriod && !previewEndsWithPeriod) {
+            labels.push("Missing period in preview");
+        }
+        if (!origEndsWithPeriod && previewEndsWithPeriod) {
+            labels.push("Additional period in preview");
+        }
+        if (origEndsWithQuestion && !previewEndsWithQuestion) {
+            labels.push("Missing question mark in preview");
+        }
+        if (!origEndsWithQuestion && previewEndsWithQuestion) {
+            labels.push("Additional question mark in preview");
+        }
+        if (origEndsWithExclamation && !previewEndsWithExclamation) {
+            labels.push("Missing exclamation mark in preview");
+        }
+        if (!origEndsWithExclamation && previewEndsWithExclamation) {
+            labels.push("Additional exclamation mark in preview");
+        }
+        //console.debug("checkBlankLabels labels:", labels);
+        const translationSpan = row.querySelector(".translation-text");
+        if (translationSpan && labels.length > 0) {
+            const labelsContainer = document.createElement("span");
+            labelsContainer.className = "blank-labels";
+            labelsContainer.style.cssText = "display:inline-block; background-color:#fff3cd; color:#856404; padding:2px 6px; border-radius:4px; font-size:0.85em;";
 
-          labels.forEach(labelText => {
-              const label = document.createElement("span");
-              label.className = "blank-label";
-              label.textContent = labelText;
-              labelsContainer.appendChild(label);
-          });
+            labels.forEach(labelText => {
+                const label = document.createElement("span");
+                label.className = "blank-label";
+                label.textContent = labelText;
+                labelsContainer.appendChild(label);
+            });
 
-          // Bouw het geheel (br, br, container) en voeg in één keer in ná translationSpan.
-          // .after() is het nette equivalent van insertAdjacentElement('afterend', ...)
-          translationSpan.after(
-              document.createElement("br"),
-              document.createElement("br"),
-              labelsContainer
-      );
-    }
-  });
+            // Bouw het geheel (br, br, container) en voeg in één keer in ná translationSpan.
+            // .after() is het nette equivalent van insertAdjacentElement('afterend', ...)
+            translationSpan.after(
+                document.createElement("br"),
+                document.createElement("br"),
+                labelsContainer
+            );
+        }
+    });
 }

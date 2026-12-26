@@ -36,12 +36,22 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const translations = await response.json();
                 optionTranslations = translations;
 
+                // Zoek zonder te letten op verschillen in spaties en regeleinden
+                const cleanKey = (text) => text.replace(/\s+/g, " ").trim();
+                const byCleanKey = {};
+                const byLowerKey = {};
+                Object.keys(translations).forEach(key => {
+                    byCleanKey[cleanKey(key)] = translations[key];
+                    byLowerKey[cleanKey(key).toLowerCase()] = translations[key];
+                });
+                const findTranslation = (text) => byCleanKey[cleanKey(text)];
+
                 // Functie om een element tekst te vertalen, recursief
                 function translateElement(el) {
                     if (el.nodeType === Node.TEXT_NODE) {
-                        const key = el.textContent.trim();
-                        if (translations[key] !== undefined) {
-                            el.textContent = translations[key];
+                        const translated = findTranslation(el.textContent);
+                        if (translated !== undefined) {
+                            el.textContent = translated;
                         }
                     } else if (el.nodeType === Node.ELEMENT_NODE) {
                         // Voor input velden
@@ -54,9 +64,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                         // Voor tooltip data-tooltip
                         if (el.hasAttribute("data-tooltip")) {
-                            const key = el.getAttribute("data-tooltip").trim();
-                            if (translations[key] !== undefined) {
-                                el.setAttribute("data-tooltip", translations[key]);
+                            const translated = findTranslation(el.getAttribute("data-tooltip"));
+                            if (translated !== undefined) {
+                                el.setAttribute("data-tooltip", translated);
+                            }
+                        }
+
+                        // Voor placeholders, hoofdletters maken hier niet uit ("API key" = "API Key")
+                        if (el.hasAttribute("placeholder")) {
+                            const translated = byLowerKey[cleanKey(el.getAttribute("placeholder")).toLowerCase()];
+                            if (translated !== undefined) {
+                                el.setAttribute("placeholder", translated);
                             }
                         }
 
@@ -477,12 +495,13 @@ chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi
         Top_p_Box.value = data.AI_Top_p;
         AI_Top_p = data.AI_Top_p
     }
-    if (typeof data.OpenAITone == "undefined") {
-        OpenTone = 'informal';
-    }
-    else {
-        OpenAIToneBox.value = data.OpenAITone;
-        OpenAITone = data.OpenAITone
+    // The translators expect the tone in lowercase ("formal"), the dropdown uses "Formal"
+    OpenAITone = (data.OpenAITone || "informal").toLowerCase();
+    const toneOption = [...OpenAIToneBox.options].find(opt => opt.value.toLowerCase() === OpenAITone);
+    if (toneOption) OpenAIToneBox.value = toneOption.value;
+    // Convert a tone that was stored with a capital by an older version
+    if (data.OpenAITone && data.OpenAITone !== OpenAITone) {
+        chrome.storage.local.set({ OpenAITone: OpenAITone });
     }
 
     apikeydeeplCheckbox = data.DeeplFree;
@@ -1249,7 +1268,7 @@ button.addEventListener("click", function () {
         OpenAITone = "informal";
     }
     else {
-        OpenAITone = OpenAIToneBox.value;
+        OpenAITone = OpenAIToneBox.value.toLowerCase();
     }
 
     if (typeof OpenRouterselectBox.value == "undefined") {
