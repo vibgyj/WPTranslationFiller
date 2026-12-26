@@ -214,3 +214,4 @@ Version 4.1.18 Gemini now uses the tone selected in the options, it was always i
 Version 4.1.18 Added the last missing texts of the options page to all language files, placeholders are now translated as well
 Version 4.1.19 Options files updatet to include all missing texts, this way it can be translated into other languages
 Version 4.1.20 preprocess and postprocess functions overhauled.
+Version 4.1.21 Improved fetchTM now no longer opening each editor, this way it will be faster

@@ -67,6 +67,15 @@ var showGlosLine;
 var parrotActive;
 var nameDiff = false;
 
+
+const checkedProp = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked");
+Object.defineProperty(HTMLInputElement.prototype, "checked", {
+    ...checkedProp,
+    set(value) {
+        if (value && this.type === "checkbox") console.trace("checkbox aan:", this);
+        checkedProp.set.call(this, value);
+    }
+});
 function getGlossaryUpdateContainer() {
     let container = document.getElementById("glossary-update-container");
     if (!container) {
@@ -2459,8 +2468,8 @@ async function updateStyle(textareaElem, result, newurl, showHistory, showName, 
                     mycheckbox.setAttribute("name", "selected-row[]");
                     if (inputBox == null) checkBx.appendChild(mycheckbox);
                     const myPreview = getPreview(rowId);
-                    if (myPreview.classList.contains("untranslated")) {
-                        document.querySelector("#preview-" + rowId + " td input").checked = true;
+                    if (myPreview.classList.contains("untranslated") && textareaElem?.value?.trim()) {
+                        myPreview.querySelector("th input").checked = true;
                     }
                     let myrec = document.querySelector(`#editor-${rowId}`);
                     var tds   = myrec.getElementsByTagName("td")[0];
@@ -2469,7 +2478,7 @@ async function updateStyle(textareaElem, result, newurl, showHistory, showName, 
             } else {
                 const myPreview = getPreview(rowId);
                 //console.debug("myPreview:", myPreview);
-                if (myPreview.classList.contains("untranslated")) {
+                if (myPreview.classList.contains("untranslated") && textareaElem?.value?.trim()) {
                     myPreview.querySelector("th input").checked = true;
                 }
             }
