@@ -13,6 +13,10 @@ var link = document.createElement("link");
 var parrotActive = 'false';
 var inter;
 var locale = 'en';
+// Texts of locales/options/<locale>.json, filled when the page loads
+var optionTranslations = {};
+let translationsLoaded;
+const translationsReady = new Promise(resolve => { translationsLoaded = resolve; });
 link.type = "text/css";
 link.rel = "stylesheet";
 link.href = chrome.runtime.getURL("wptf-cute-alert.css");
@@ -20,56 +24,58 @@ link.href = chrome.runtime.getURL("wptf-cute-alert.css");
 document.getElementsByTagName("head")[0].appendChild(link);
 
 document.addEventListener("DOMContentLoaded", async () => {
-            chrome.storage.local.get(["noUI"], async function (data) {
-    // let userLang = checkLocale() || 'en-gb';
-    //console.debug("Checking if UI should be loaded, noUI value:", data.noUI);
-                if (!toBoolean(data.noUI)) {
+    chrome.storage.local.get(["noUI"], async function (data) {
+        // let userLang = checkLocale() || 'en-gb';
+        //console.debug("Checking if UI should be loaded, noUI value:", data.noUI);
+        if (!toBoolean(data.noUI)) {
 
-                    try {
-                        const urlParams = new URLSearchParams(window.location.search);
-                        locale = urlParams.get("lang") || "en";
-                        const response = await fetch(`locales/options/${locale}.json`);
-                        const translations = await response.json();
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                locale = urlParams.get("lang") || "en";
+                const response = await fetch(`locales/options/${locale}.json`);
+                const translations = await response.json();
+                optionTranslations = translations;
 
-                        // Functie om een element tekst te vertalen, recursief
-                        function translateElement(el) {
-                            if (el.nodeType === Node.TEXT_NODE) {
-                                const key = el.textContent.trim();
-                                if (translations[key] !== undefined) {
-                                    el.textContent = translations[key];
-                                }
-                            } else if (el.nodeType === Node.ELEMENT_NODE) {
-                                // Voor input velden
-                                if (el.tagName.toLowerCase() === "input" && el.type !== "checkbox") {
-                                    const key = el.value.trim();
-                                    if (translations[key] !== undefined) {
-                                        el.value = translations[key];
-                                    }
-                                }
-
-                                // Voor tooltip data-tooltip
-                                if (el.hasAttribute("data-tooltip")) {
-                                    const key = el.getAttribute("data-tooltip").trim();
-                                    if (translations[key] !== undefined) {
-                                        el.setAttribute("data-tooltip", translations[key]);
-                                    }
-                                }
-
-                                // Recursief naar kinderen
-                                el.childNodes.forEach(translateElement);
+                // Functie om een element tekst te vertalen, recursief
+                function translateElement(el) {
+                    if (el.nodeType === Node.TEXT_NODE) {
+                        const key = el.textContent.trim();
+                        if (translations[key] !== undefined) {
+                            el.textContent = translations[key];
+                        }
+                    } else if (el.nodeType === Node.ELEMENT_NODE) {
+                        // Voor input velden
+                        if (el.tagName.toLowerCase() === "input" && el.type !== "checkbox") {
+                            const key = el.value.trim();
+                            if (translations[key] !== undefined) {
+                                el.value = translations[key];
                             }
                         }
 
-                        // Start vertalen vanaf container
-                        const container = document.getElementById("container");
-                        if (container) translateElement(container);
+                        // Voor tooltip data-tooltip
+                        if (el.hasAttribute("data-tooltip")) {
+                            const key = el.getAttribute("data-tooltip").trim();
+                            if (translations[key] !== undefined) {
+                                el.setAttribute("data-tooltip", translations[key]);
+                            }
+                        }
 
-                        // console.log(`Loaded translations for locale: ${locale}`);
-                    } catch (err) {
-                        console.error("Error loading translations:", err);
+                        // Recursief naar kinderen
+                        el.childNodes.forEach(translateElement);
                     }
                 }
-        });
+
+                // Start vertalen vanaf container
+                const container = document.getElementById("container");
+                if (container) translateElement(container);
+
+                // console.log(`Loaded translations for locale: ${locale}`);
+            } catch (err) {
+                console.error("Error loading translations:", err);
+            }
+        }
+        translationsLoaded();
+    });
 })
 const rangeInput = document.getElementById(('screenWidth'));
 const rangeValue = document.getElementById(('rangeValue'));
@@ -163,8 +169,8 @@ let shownoChevronsCheckbox = document.getElementById("noChevrons");
 
 document.getElementById('show-changelog-link').addEventListener('click', function (e) {
     e.preventDefault(); // Prevent the default link behavior
-  //console.debug("we show it")
-  showChangelog();    // Call your function
+    //console.debug("we show it")
+    showChangelog();    // Call your function
 });
 
 // ============================================================
@@ -195,7 +201,7 @@ async function fetchGroqModels(apiKey) {
         throw new Error("HTTP " + resp.status);
     }
     const json = await resp.json();
-   // console.debug("Fetched Groq models:", json.data.map(m => m.id));
+    // console.debug("Fetched Groq models:", json.data.map(m => m.id));
     return json.data
         .map(m => m.id)
         .filter(id => !GROQ_EXCLUDE_PATTERN.test(id))
@@ -210,7 +216,7 @@ async function loadGroqModels(preselectValue) {
     selectEl.innerHTML = "";
     const loadingOpt = document.createElement("option");
     loadingOpt.value = "";
-    loadingOpt.textContent = "Loading models...";
+    loadingOpt.textContent = tr("Loading models...");
     selectEl.appendChild(loadingOpt);
     if (statusEl) statusEl.textContent = "";
 
@@ -229,6 +235,7 @@ async function loadGroqModels(preselectValue) {
         usedFallback = true;
     }
 
+    await translationsReady;
     selectEl.innerHTML = "";
     models.forEach(id => {
         const opt = document.createElement("option");
@@ -247,7 +254,7 @@ async function loadGroqModels(preselectValue) {
             : models[0];
         selectEl.value = fallbackChoice;
         if (statusEl) {
-            statusEl.textContent = `Note: "${preselectValue}" is no longer available, switched to ${fallbackChoice}.`;
+            statusEl.textContent = tr("Note: {old} is no longer available, switched to {new}.", { old: preselectValue, new: fallbackChoice });
             statusEl.style.color = "#ffffff";
             statusEl.style.fontWeight = "bold";
         }
@@ -257,11 +264,11 @@ async function loadGroqModels(preselectValue) {
     }
 
     if (usedFallback && statusEl && !statusEl.textContent) {
-        statusEl.textContent = "Enter a valid Groq API key and click Refresh to load the live model list.";
+        statusEl.textContent = tr("Enter a valid {api} API key and click Refresh to load the live model list.", { api: "Groq" });
         statusEl.style.color = "#ffffff";
         statusEl.style.fontWeight = "normal";
     } else if (!usedFallback && statusEl && !statusEl.textContent) {
-        statusEl.textContent = `${models.length} models loaded.`;
+        statusEl.textContent = tr("{count} models loaded.", { count: models.length });
         statusEl.style.color = "#ffffff";
         statusEl.style.fontWeight = "normal";
     }
@@ -314,7 +321,7 @@ async function loadCerebrasModels(preselectValue) {
     selectEl.innerHTML = "";
     const loadingOpt = document.createElement("option");
     loadingOpt.value = "";
-    loadingOpt.textContent = "Loading models...";
+    loadingOpt.textContent = tr("Loading models...");
     selectEl.appendChild(loadingOpt);
     if (statusEl) statusEl.textContent = "";
 
@@ -333,6 +340,7 @@ async function loadCerebrasModels(preselectValue) {
         usedFallback = true;
     }
 
+    await translationsReady;
     selectEl.innerHTML = "";
     models.forEach(id => {
         const opt = document.createElement("option");
@@ -349,7 +357,7 @@ async function loadCerebrasModels(preselectValue) {
             : models[0];
         selectEl.value = fallbackChoice;
         if (statusEl) {
-            statusEl.textContent = `Note: "${preselectValue}" is no longer available, switched to ${fallbackChoice}.`;
+            statusEl.textContent = tr("Note: {old} is no longer available, switched to {new}.", { old: preselectValue, new: fallbackChoice });
             statusEl.style.color = "#ffffff";
             statusEl.style.fontWeight = "bold";
         }
@@ -358,11 +366,11 @@ async function loadCerebrasModels(preselectValue) {
     }
 
     if (usedFallback && statusEl && !statusEl.textContent) {
-        statusEl.textContent = "Enter a valid Cerebras API key and click Refresh to load the live model list.";
+        statusEl.textContent = tr("Enter a valid {api} API key and click Refresh to load the live model list.", { api: "Cerebras" });
         statusEl.style.color = "#ffffff";
         statusEl.style.fontWeight = "normal";
     } else if (!usedFallback && statusEl && !statusEl.textContent) {
-        statusEl.textContent = `${models.length} models loaded.`;
+        statusEl.textContent = tr("{count} models loaded.", { count: models.length });
         statusEl.style.color = "#ffffff";
         statusEl.style.fontWeight = "normal";
     }
@@ -371,15 +379,15 @@ async function loadCerebrasModels(preselectValue) {
 document.getElementById("refreshCerebrasModels").addEventListener("click", function () {
     loadCerebrasModels(cerebrasselectBox.value || undefined);
 });
-chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi", "apikeyMicrosoft", "apikeyOpenAI", "apikeyDeepSeek", "apikeyTranslateio", "apikeyClaude", "apikeyMeta", "apikeygroq", "apikeyMistral", "apikeyOllama", "apikeyOpenRouter", "apikeyLingvanex", "apikeyGemini", "apikeyNLP", "GeminiPrompt", "OpenAIPrompt", "ClaudePrompt", "CerebrasSelect", "MetaSelect","OpenAISelect", "OpenRouterSelect", "ClaudSelect", "KimiSelect", "GeminiSelect", "groqSelect", "MistralSelect", "OpenAITone", "OpenAItemp", "AI_Top_p", "AI_Top_k", "OpenAIWait", "DeepLWait", "LMStudioWait", "reviewPrompt", "transsel", "destlang", "glossaryFile", "glossaryFileSecond", "postTranslationReplace", "preTranslationReplace", "spellCheckIgnore", "showHistory", "showTransDiff", "glotDictGlos", "convertToLower", "DeeplFree", "TMwait", "bulkWait", "interXHR", "LtKey", "LtUser", "LtLang", "LtFree", "Auto_spellcheck", "Auto_review_OpenAI", "ForceFormal", "DefGlossary", "WPTFscreenWidth", "strictValidate", "autoCopyClip", "TMtreshold", "DownloadPath", "DisableAutoClose", "LocalOllama", "ollamaModel", "ollamaPrompt", "noPeriod", "DebugMode", "noUI", "groqBatchSize", "apikeylara_accessKeyId","lara_accessKeySecret", "noChevrons", "disableValidation"], function (data) {
-    
+chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi", "apikeyMicrosoft", "apikeyOpenAI", "apikeyDeepSeek", "apikeyTranslateio", "apikeyClaude", "apikeyMeta", "apikeygroq", "apikeyMistral", "apikeyOllama", "apikeyOpenRouter", "apikeyLingvanex", "apikeyGemini", "apikeyNLP", "GeminiPrompt", "OpenAIPrompt", "ClaudePrompt", "CerebrasSelect", "MetaSelect", "OpenAISelect", "OpenRouterSelect", "ClaudSelect", "KimiSelect", "GeminiSelect", "groqSelect", "MistralSelect", "OpenAITone", "OpenAItemp", "AI_Top_p", "AI_Top_k", "OpenAIWait", "DeepLWait", "LMStudioWait", "reviewPrompt", "transsel", "destlang", "glossaryFile", "glossaryFileSecond", "postTranslationReplace", "preTranslationReplace", "spellCheckIgnore", "showHistory", "showTransDiff", "glotDictGlos", "convertToLower", "DeeplFree", "TMwait", "bulkWait", "interXHR", "LtKey", "LtUser", "LtLang", "LtFree", "Auto_spellcheck", "Auto_review_OpenAI", "ForceFormal", "DefGlossary", "WPTFscreenWidth", "strictValidate", "autoCopyClip", "TMtreshold", "DownloadPath", "DisableAutoClose", "LocalOllama", "ollamaModel", "ollamaPrompt", "noPeriod", "DebugMode", "noUI", "groqBatchSize", "apikeylara_accessKeyId", "lara_accessKeySecret", "noChevrons", "disableValidation"], function (data) {
+
     if (data.DeeplFree == true) {
-            apikeydeeplCheckbox.checked = true
+        apikeydeeplCheckbox.checked = true
     }
     else {
-            apikeydeeplCheckbox.checked = false
+        apikeydeeplCheckbox.checked = false
     }
-    
+
     if (typeof data.TMwait == "undefined") {
         TMwait = 500;
     }
@@ -475,8 +483,8 @@ chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi
     else {
         OpenAIToneBox.value = data.OpenAITone;
         OpenAITone = data.OpenAITone
-     }
- 
+    }
+
     apikeydeeplCheckbox = data.DeeplFree;
     apikeyTextbox.value = data.apikey;
     apikeyCerebrasTextbox.value = data.apikeyCerebras;
@@ -510,7 +518,7 @@ chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi
     else {
         apikeygroqTextbox.value = data.apikeygroq;
     }
-    if (data.apikeylara_accessKeyId== null && typeof data.apikeylara_accessKeyId == "undefined") {
+    if (data.apikeylara_accessKeyId == null && typeof data.apikeylara_accessKeyId == "undefined") {
         apikeyLaraTextbox.value = "Enter key or leave empty";
     }
     else {
@@ -536,7 +544,7 @@ chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi
     else {
         apikeyMetaTextbox.value = data.apikeyMeta;
     }
-   
+
     if (data.apikeyOllama == null && typeof data.apikeyOllama == "undefined") {
         apikeyOllamaTextbox.value = "Enter key or leave empty";
     }
@@ -603,7 +611,7 @@ chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi
     loadGroqModels(storedGroqModel);
 
     if (typeof data.MistralSelect == 'undefined') {
-       MistralselectBox.value = "mistral-small-latest";
+        MistralselectBox.value = "mistral-small-latest";
     }
     else if (data.MistralSelect == "") {
         MistralselectBox.value = "mistral-small-latest";
@@ -611,15 +619,15 @@ chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi
     else {
         MistralselectBox.value = data.MistralSelect;
     }
-    
+
     if (typeof data.GeminiSelect == 'undefined') {
-         GeminiselectBox.value = "gemini-2.5-flash";
+        GeminiselectBox.value = "gemini-2.5-flash";
     }
     else if (data.GeminiSelect == "") {
-         GeminiselectBox.value = "gemini-2.5-flash";
+        GeminiselectBox.value = "gemini-2.5-flash";
     }
     else {
-         GeminiselectBox.value = data.GeminiSelect;
+        GeminiselectBox.value = data.GeminiSelect;
     }
     if (typeof data.ClaudSelect == 'undefined') {
         ClaudselectBox.value = "claude-3-5-haiku-latest";
@@ -649,11 +657,11 @@ chrome.storage.local.get(["apikey", "apikeyCerebras", "apikeyDeepl", "apikeyKimi
     }
     destLangTextbox.value = data.destlang;
     // select synchroniseren met input
-if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
-    langselect.value = destLangTextbox.value;
-} else {
-    langselect.selectedIndex = -1; // geen match
-}
+    if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
+        langselect.value = destLangTextbox.value;
+    } else {
+        langselect.selectedIndex = -1; // geen match
+    }
     uploadedFile.innerText = `${data.glossaryFile}`;
     uploadedSecondFile.innerText = `${data.glossaryFileSecond}`;
     // --- locale-bewust laden van pre/post replace ---
@@ -661,7 +669,7 @@ if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
     // voor de huidige locale op. Oud plat-string formaat wordt door
     // getReplaceForLocale gewoon teruggegeven (geldt dan globaal).
     const loadLocale = (new URLSearchParams(window.location.search).get("lang") || "en").toUpperCase();
-    verbsTextbox.value    = getReplaceForLocale(data.postTranslationReplace, loadLocale);
+    verbsTextbox.value = getReplaceForLocale(data.postTranslationReplace, loadLocale);
     preverbsTextbox.value = sortTextarea(getReplaceForLocale(data.preTranslationReplace, loadLocale));
 
     if (typeof data.OpenAIPrompt == 'undefined') {
@@ -828,16 +836,16 @@ if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
             showDisableClose.checked = true;
         }
         else {
-           showDisableClose.checked = false;
+            showDisableClose.checked = false;
         }
     }
-   
+
     if (data.noPeriod != "null") {
         if (data.noPeriod == true) {
             showNoPeriodCheckbox.checked = true;
         }
         else {
-           showNoPeriodCheckbox.checked = false;
+            showNoPeriodCheckbox.checked = false;
         }
     }
     if (data.DebugMode != "null") {
@@ -845,7 +853,7 @@ if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
             showdDebugModeCheckbox.checked = true;
         }
         else {
-           showdDebugModeCheckbox.checked = false;
+            showdDebugModeCheckbox.checked = false;
         }
     }
     if (data.noUI != "null") {
@@ -870,7 +878,7 @@ if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
     else {
         shownoChevronsCheckbox.checked = false;
     }
-    
+
     if (data.disableValidation != "null") {
         if (data.disableValidation == true) {
             showdNoValidationCheckbox.checked = true;
@@ -887,10 +895,10 @@ if ([...langselect.options].some(opt => opt.value === destLangTextbox.value)) {
             showLocalOllama.checked = true;
         }
         else {
-           showLocalOllama.checked = false;
+            showLocalOllama.checked = false;
         }
     }
-   
+
 });
 
 let backbutton = document.getElementById("backbutton");
@@ -902,16 +910,312 @@ backbutton.addEventListener("click", function () {
     })
 });
 
+// ============================================================
+// UNIVERSAL API KEY CHECK (runs after the options are saved)
+// ============================================================
+// Adding a new API = adding one entry to API_KEY_CHECKS:
+//   name     name shown in the message
+//   field    id of the textbox that holds the key
+//   request  function (key) => { url, method, headers, body }, may be async
+// Optional:
+//   secretField  id of a second textbox (key + secret), passed as 2nd argument
+//   active       function () => boolean, false = skip this API
+//   hint         function (key) => string, extra help when the key is refused
+//   invalidOn    HTTP statuses that mean "key refused" (default: only 401)
+//   isInvalid    function (status, bodyText) => boolean, for deviating APIs
+
+const KEY_CHECK_TIMEOUT = 15000;
+
+const bearerGet = (url) => (key) => ({
+    url,
+    headers: { "Authorization": "Bearer " + key }
+});
+
+const postJson = (url, headers, body) => ({
+    url,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body)
+});
+
+// Google answers an invalid key with 400 instead of 401
+const isGoogleKeyInvalid = (status, body) =>
+    status === 401 || (status === 400 && /API_KEY_INVALID|API key not valid|API key expired/i.test(body));
+
+const isOptionChecked = (id) => document.getElementById(id)?.checked === true;
+
+const API_KEY_CHECKS = [
+    // --- Free check: list of models or account info ---
+    { name: "OpenAI", field: "OpenAI_api_key", request: bearerGet("https://api.openai.com/v1/models") },
+    { name: "Groq", field: "groq_api_key", request: bearerGet("https://api.groq.com/openai/v1/models") },
+    { name: "Cerebras", field: "cerebras_api_key", request: bearerGet("https://api.cerebras.ai/v1/models") },
+    { name: "Mistral", field: "Mistral_api_key", request: bearerGet("https://api.mistral.ai/v1/models") },
+    { name: "DeepSeek", field: "deepseek_api_key", request: bearerGet("https://api.deepseek.com/models") },
+    { name: "Meta", field: "Meta_api_key", request: bearerGet("https://api.meta.ai/v1/models") },
+    {
+        // Keys from platform.kimi.com (China) need api.moonshot.cn instead
+        name: "Kimi", field: "kimi_api_key",
+        request: bearerGet("https://api.moonshot.ai/v1/models")
+    },
+    {
+        // The model list of OpenRouter is public, /key does check the key
+        name: "OpenRouter", field: "openRouter_api_key",
+        request: bearerGet("https://openrouter.ai/api/v1/key")
+    },
+    {
+        name: "Claude", field: "Claude_api_key",
+        request: (key) => ({
+            url: "https://api.anthropic.com/v1/models",
+            headers: {
+                "x-api-key": key,
+                "anthropic-version": "2023-06-01",
+                "anthropic-dangerous-direct-browser-access": "true"
+            }
+        })
+    },
+    {
+        name: "Gemini", field: "gemini_api_key",
+        request: (key) => ({
+            url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+            headers: { "x-goog-api-key": key }
+        }),
+        isInvalid: isGoogleKeyInvalid
+    },
+    {
+        name: "Google Translate", field: "google_api_key",
+        request: (key) => ({
+            url: "https://translation.googleapis.com/language/translate/v2/languages",
+            headers: { "x-goog-api-key": key }
+        }),
+        isInvalid: isGoogleKeyInvalid
+    },
+    {
+        name: "DeepL", field: "deepl_api_key",
+        request: (key) => ({
+            url: (isOptionChecked("DeeplFree") ? "https://api-free.deepl.com" : "https://api.deepl.com") + "/v2/usage",
+            headers: { "Authorization": "DeepL-Auth-Key " + key }
+        }),
+        invalidOn: [401, 403],
+        // Keys for DeepL Free end with ":fx"
+        hint: (key) => key.endsWith(":fx") !== isOptionChecked("DeeplFree")
+            ? tr("check the DeepL Free checkbox") : ""
+    },
+    {
+        name: "Lara", field: "lara_accessKeyId", secretField: "lara_accessKeySecret",
+        request: laraAuthRequest
+    },
+
+    // --- No free check available: one very small real request ---
+    {
+        name: "Microsoft", field: "microsoft_api_key",
+        request: (key) => postJson(
+            "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=en&to=nl",
+            { "Ocp-Apim-Subscription-Key": key },
+            [{ text: "a" }])
+    },
+    {
+        name: "Lingvanex", field: "Lingvanex_api_key",
+        request: (key) => postJson(
+            "https://api-b2b.backenster.com/b1/api/v3/translate",
+            { "Authorization": key },
+            { platform: "api", from: "en_GB", to: "nl_NL", data: "a" }),
+        invalidOn: [401, 403]
+    },
+    {
+        name: "NLPCloud", field: "nlpcloud_api_key",
+        request: (key) => postJson(
+            "https://api.nlpcloud.io/v1/nllb-200-3-3b/translation",
+            { "Authorization": "Bearer " + key },
+            { text: "Hello", source: "eng_Latn", target: "nld_Latn" }),
+        invalidOn: [401, 403]
+    },
+    {
+        name: "Translateio", field: "Translateio_api_key",
+        request: (key) => postJson(
+            "https://agw.golinguist.com/linguistnow/resources/v1/translate",
+            { "x-api-key": key },
+            {
+                sourceContent: "Hello", sourceLocale: "en-us", targetLocale: "nl-nl",
+                contentTypeName: "api", translationType: "machine", textType: "html"
+            }),
+        invalidOn: [401, 403]
+    },
+    {
+        // Only for Ollama online, a local Ollama does not need a key.
+        name: "Ollama", field: "Ollama_api_key",
+        active: () => !isOptionChecked("ollama-local"),
+        request: (key) => postJson(
+            "https://ollama.com/api/chat",
+            { "Authorization": "Bearer " + key },
+            {
+                model: OllamaselectBox.value.trim(),
+                messages: [{ role: "user", content: "Hi" }],
+                stream: false,
+                options: { num_predict: 1 }
+            }),
+        invalidOn: [401, 403]
+    },
+    {
+        name: "LanguageTool", field: "languagetool_key", secretField: "languagetool_user",
+        active: () => LtToolLangCheckbox?.checked !== true,
+        request: (key, user) => ({
+            url: "https://api.languagetoolplus.com/v2/check",
+            method: "POST",
+            body: new URLSearchParams({ text: "a", language: "en-US", username: user, apiKey: key })
+        }),
+        invalidOn: [401, 403]
+    }
+];
+
+// Lara does not send the key itself, but signs the request with the secret
+async function laraAuthRequest(keyId, secret) {
+    const encoder = new TextEncoder();
+    const toBase64 = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)));
+
+    const path = "/v2/auth";
+    const contentType = "application/json";
+    const date = new Date().toUTCString();
+    const body = JSON.stringify({ id: keyId });
+
+    // Despite the name "Content-MD5" the Lara SDK uses the first 16 bytes of SHA-256 in browsers
+    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(body));
+    const contentMD5 = toBase64(digest.slice(0, 16));
+
+    const hmacKey = await crypto.subtle.importKey(
+        "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const signature = toBase64(await crypto.subtle.sign(
+        "HMAC", hmacKey, encoder.encode(["POST", path, contentMD5, contentType, date].join("\n"))));
+
+    return {
+        url: "https://api.laratranslate.com" + path,
+        method: "POST",
+        headers: {
+            "Content-Type": contentType,
+            "Content-MD5": contentMD5,
+            "X-Lara-Date": date,
+            "Authorization": "Lara:" + signature
+        },
+        body
+    };
+}
+
+// Returns "" for an empty field, "undefined" and placeholders like "OpenAI-api key->"
+function getEnteredKey(fieldId) {
+    const value = (document.getElementById(fieldId)?.value ?? "").trim();
+    const isPlaceholder = /^(undefined|null)$/i.test(value) || /^enter (key|secret)/i.test(value) || value.includes("->");
+    return isPlaceholder ? "" : value;
+}
+
+// state: "valid" | "invalid" | "unknown"
+async function checkApiKey(check, key, secret) {
+    const result = (state, reason = "") => ({ name: check.name, state, reason });
+
+    if (check.secretField && !secret) {
+        return result("invalid", tr("secret or user name is missing"));
+    }
+    if (/[^\x21-\x7E]/.test(key)) {
+        return result("invalid", tr("contains spaces or invalid characters"));
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), KEY_CHECK_TIMEOUT);
+    try {
+        const { url, ...options } = await check.request(key, secret);
+        const resp = await fetch(url, {
+            ...options,
+            credentials: "omit",
+            cache: "no-store",
+            signal: controller.signal
+        });
+        if (resp.ok) return result("valid");
+
+        const status = resp.status;
+        const bodyText = await resp.text().catch(() => "");
+        const refused = check.isInvalid
+            ? check.isInvalid(status, bodyText)
+            : (check.invalidOn || [401]).includes(status);
+
+        if (refused) return result("invalid", check.hint?.(key) || `${tr("key refused")} (HTTP ${status})`);
+        if (status === 402) return result("unknown", `${tr("no credit left")} (HTTP ${status})`);
+        if (status === 403) return result("unknown", `${tr("no permission for this check")} (HTTP ${status})`);
+        if (status === 429 || status === 456) return result("unknown", `${tr("limit or quota reached")} (HTTP ${status})`);
+        return result("unknown", `HTTP ${status}`);
+    } catch (err) {
+        return result("unknown", tr(err.name === "AbortError" ? "no answer in time" : "no connection"));
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// Checks all entered keys at the same time
+function checkAllApiKeys() {
+    const jobs = [];
+    API_KEY_CHECKS.forEach(check => {
+        const key = getEnteredKey(check.field);
+        if (!key || (check.active && !check.active())) return;
+        const secret = check.secretField ? getEnteredKey(check.secretField) : "";
+        jobs.push(checkApiKey(check, key, secret));
+    });
+    return Promise.all(jobs);
+}
+
+let keyCheckRun = 0;
+
+// Order: "Checking API keys..." -> result of the check -> (after OK) savedMessage
+async function reportApiKeys(savedMessage) {
+    const thisRun = ++keyCheckRun;
+    messageBox("info", "Checking API keys...<br>One moment please");
+
+    const results = await checkAllApiKeys();
+    if (thisRun !== keyCheckRun) return;    // saved again in the meantime
+
+    if (!results.length) {                  // no keys entered, nothing to report
+        messageBox("info", savedMessage);
+        return;
+    }
+
+    const invalid = results.filter(r => r.state === "invalid");
+    const unknown = results.filter(r => r.state === "unknown");
+    const valid = results.filter(r => r.state === "valid");
+    const lines = (list) => list.map(r => `${r.name}: ${r.reason}`).join("<br>");
+
+    const blocks = [];
+    if (invalid.length) blocks.push(tr("Invalid API keys:") + "<br>" + lines(invalid));
+    if (unknown.length) blocks.push(tr("Could not be verified:") + "<br>" + lines(unknown));
+    if (valid.length) blocks.push(tr("Valid API keys:") + "<br>" + valid.map(r => r.name).join(", "));
+
+    const confirmed = messageBox(invalid.length ? "error" : unknown.length ? "warning" : "info", blocks.join("<br><br>"));
+
+    // Long lists scroll, so the OK button always stays visible.
+    // Styled here and not in the message, because cuteAlert only accepts <br>
+    const messageEl = document.querySelector(".alert-wrapper .alert-message");
+    if (messageEl) {
+        messageEl.style.maxHeight = "max(120px, calc(100vh - 440px))";
+        messageEl.style.maxWidth = "600px";
+        messageEl.style.overflowY = "auto";
+    }
+
+    // Wait until the user closes the result, then show the normal message
+    await confirmed;
+    if (thisRun === keyCheckRun) messageBox("info", savedMessage);
+}
+
 let button = document.getElementById("save");
 button.addEventListener("click", function () {
+    // Remove spaces around pasted keys, so exactly what is checked gets saved
+    API_KEY_CHECKS.flatMap(c => [c.field, c.secretField]).filter(Boolean).forEach(id => {
+        const box = document.getElementById(id);
+        if (box) box.value = box.value.trim();
+    });
+
     let apikey = apikeyTextbox.value;
     let apikeyDeepl = apikeydeeplTextbox.value;
 
     const check = document.getElementById('DeeplFree');
     if (check.checked) {
-       showDeepl = true
+        showDeepl = true
     } else {
-         showDeepl = "false";
+        showDeepl = "false";
     }
     let apikeycerebras = apikeyCerebrasTextbox.value;
     let apikeyMicrosoft = apikeymicrosoftTextbox.value;
@@ -927,9 +1231,9 @@ button.addEventListener("click", function () {
     let apikeyLingvanex = apikeyLingvanexTextbox.value;
     let apikeyGemini = apikeyGeminiTextbox.value;
     let apikeyNLP = apikeyNLPTextbox.value;
-    
+
     if (typeof transselectBox.value == "undefined") {
-         transsel = "google";
+        transsel = "google";
     }
     else if (transselectBox.value == "") {
         transsel = "google";
@@ -989,12 +1293,12 @@ button.addEventListener("click", function () {
         Mistralsel = "mistral-small-latest";
     }
     else if (MistralselectBox.value == "") {
-        MistralAIsel = "mistral-small-latest";
+        Mistralsel = "mistral-small-latest";
     }
     else {
         Mistralsel = MistralselectBox.value;
     }
-     if (typeof ClaudselectBox.value == "undefined") {
+    if (typeof ClaudselectBox.value == "undefined") {
         Claudsel = "claude-3-5-haiku-latest";
     }
     else if (ClaudselectBox.value == "") {
@@ -1003,7 +1307,7 @@ button.addEventListener("click", function () {
     else {
         Claudsel = ClaudselectBox.value;
     }
-     if (typeof GeminiselectBox.value == "undefined") {
+    if (typeof GeminiselectBox.value == "undefined") {
         Geminisel = "gemini-2.5-flash";
     }
     else if (GeminiselectBox.value == "") {
@@ -1019,7 +1323,7 @@ button.addEventListener("click", function () {
     else {
         Kimisel = KimiSelect.value;
     }
-    
+
     let destlang = destLangTextbox.value;
     let postTranslation = verbsTextbox.value;
     let promptText = promptTextbox.value;
@@ -1039,11 +1343,11 @@ button.addEventListener("click", function () {
     if (document.querySelector("#show-history:checked") !== null) {
         let Hist = document.querySelector("#show-history:checked");
         showHist = Hist.checked;
-        }
+    }
     else {
         showHist = "false";
     }
-    if (document.querySelector("#comp-translations:checked") !== null) {   
+    if (document.querySelector("#comp-translations:checked") !== null) {
         let showDiff = document.querySelector("#comp-translations:checked");
         showDifference = showDiff.checked;
     }
@@ -1065,10 +1369,10 @@ button.addEventListener("click", function () {
         showConvertToLower = "false";
     }
     if (parrotActive = null) {
-       let  inter = 'false'
+        let inter = 'false'
     }
     else {
-       let inter = parrotActive;
+        let inter = parrotActive;
     }
     if (document.querySelector("#LangTool_Free:checked") !== null) {
         let LtFreeSet = document.querySelector("#LangTool_Free:checked");
@@ -1141,21 +1445,21 @@ button.addEventListener("click", function () {
         let showNoPeriod_Set = document.querySelector("#no-period:checked");
         showNoPeriod = showNoPeriod_Set.checked;
     }
-    else { 
+    else {
         showNoPeriod = "false";
     }
     if (document.querySelector("#debugmode:checked") !== null) {
         let showDebugMode_Set = document.querySelector("#debugmode:checked");
         showDebugMode = showDebugMode_Set.checked;
     }
-    else { 
+    else {
         showDebugMode = "false";
     }
     if (document.querySelector("#NoUI:checked") !== null) {
         let showNoUI_Set = document.querySelector("#NoUI:checked");
         showNoUI = showNoUI_Set.checked;
     }
-    else { 
+    else {
         showNoUI = "false";
     }
     if (document.querySelector("#noChevrons:checked") !== null) {
@@ -1167,7 +1471,7 @@ button.addEventListener("click", function () {
     }
 
     if ((parseFloat(OpenAItempVal)) >= 0 && (parseFloat(OpenAItempVal)) <= 2) {
-        
+
         chrome.storage.local.set({
             apikey: apikey,
             apikeyCerebras: apikeycerebras,
@@ -1194,14 +1498,14 @@ button.addEventListener("click", function () {
             ClaudSelect: Claudsel,
             MetaSelect: MetaselectBox.value,
             DeeplFree: showDeepl,
-           // DownloadPath: DownloadTextbox.value,
+            // DownloadPath: DownloadTextbox.value,
             transsel: transsel,
             OpenAISelect: OpenAIsel,
             CerebrasSelect: cerebrassel,
             groqSelect: groqsel,
             OpenRouterSelect: OpenRoutersel,
             ollamaModel: OllamaselectBox.value.trim(),
-            OpenAITone:OpenAITone,
+            OpenAITone: OpenAITone,
             OpenAItemp: OpenAItempVal,
             destlang: destlang,
             OpenAIPrompt: promptText,
@@ -1215,11 +1519,11 @@ button.addEventListener("click", function () {
             glotDictGlos: showDictGlosLine,
             convertToLower: showConvertToLower,
             TMwait: TMwaitVal,
-            DeepLWait:DeepLVal,
+            DeepLWait: DeepLVal,
             OpenAIWait: OpenAIVal,
             bulkWait: bulkWaitVal,
             LMStudioWait: LMkWaitValue.value,
-            TMtreshold:TMtresholdVal,
+            TMtreshold: TMtresholdVal,
             interXHR: inter,
             LtKey: LtToolKeyTextbox.value,
             LtUser: LtToolUserTextbox.value,
@@ -1252,10 +1556,10 @@ button.addEventListener("click", function () {
 
         chrome.storage.local.get(["postTranslationReplace", "preTranslationReplace"], function (stored) {
             const postObj = toLocaleObject(stored.postTranslationReplace, saveLocale);
-            const preObj  = toLocaleObject(stored.preTranslationReplace,  saveLocale);
+            const preObj = toLocaleObject(stored.preTranslationReplace, saveLocale);
 
             postObj[saveLocale] = postTranslation;
-            preObj[saveLocale]  = preTranslation;
+            preObj[saveLocale] = preTranslation;
 
             chrome.storage.local.set({
                 postTranslationReplace: postObj,
@@ -1288,16 +1592,16 @@ button.addEventListener("click", function () {
             mySecondfile = glossarySecondFile.value.replace("C:\\fakepath\\", "");
             mySecondfile = mySecondfile + "   " + thisDay;
             chrome.storage.local.set({ glossaryFileSecond: mySecondfile });
-            
+
         }
-        
-        messageBox("info", "Settings successfully saved.<br>Please make sure that you enter<br>values in Destination Language<br> and select a Glossary File<br>and enter values in <br>Post Translation Replace");
+
+        reportApiKeys("Settings successfully saved.<br>Please make sure that you enter<br>values in Destination Language<br> and select a Glossary File<br>and enter values in <br>Post Translation Replace");
     }
     else {
-        messageBox("error","The value you have entered for temperature is wrong<br>It should be between 0 and 2<br>You can add a value like 0.4");
+        messageBox("error", "The value you have entered for temperature is wrong<br>It should be between 0 and 2<br>You can add a value like 0.4");
 
     }
-    });
+});
 
 
 let file = document.getElementById("glossary_file");
@@ -1368,15 +1672,15 @@ file.addEventListener("change", function () {
                 });
             }
 
-      //      console.log(
-       //         "Default glossary parsed:",
-       //         records.length
-        //    );
+            //      console.log(
+            //         "Default glossary parsed:",
+            //         records.length
+            //    );
 
-         //   console.log(
-         //       "First records:",
-         //       records.slice(0, 5)
-          //  );
+            //   console.log(
+            //       "First records:",
+            //       records.slice(0, 5)
+            //  );
 
             try {
 
@@ -1404,19 +1708,19 @@ file.addEventListener("change", function () {
                     );
                 });
 
-              //  console.log(
-               //     "WPGlossary default import response:",
-               //     response
-               // );
+                //  console.log(
+                //     "WPGlossary default import response:",
+                //     response
+                // );
 
                 if (response && response.success) {
                     messageBox(
                         "info",
-                       "Glossary import ready added: "+response.result.added
-                     );
+                        tr("Glossary import ready added: {count}", { count: response.result.added })
+                    );
 
                 } else {
-                    window.alert("WPGlossary default import failed: " + response.error);
+                    window.alert(tr("WPGlossary default import failed: {error}", { error: response?.error }));
                     console.error(
                         "WPGlossary default import failed:",
                         response
@@ -1513,15 +1817,15 @@ second_file.addEventListener("change", function () {
                 });
             }
 
-          //  console.log(
-          //      "Formal glossary parsed:",
-           //     records.length
-          //  );
+            //  console.log(
+            //      "Formal glossary parsed:",
+            //     records.length
+            //  );
 
-           // console.log(
-           //     "First Formal records:",
-           //     records.slice(0, 5)
-           // );
+            // console.log(
+            //     "First Formal records:",
+            //     records.slice(0, 5)
+            // );
 
             try {
 
@@ -1552,16 +1856,16 @@ second_file.addEventListener("change", function () {
                 //console.log(
                 //    "WPGlossary Formal import response:",
                 //    response
-               // );
+                // );
 
                 if (response && response.success) {
-                    
+
                     messageBox(
                         "info",
-                        "Number of Formal glossary records imported: " + `${response.result.added}`
+                        tr("Number of Formal glossary records imported: {count}", { count: response.result.added })
 
-                     );
-                   
+                    );
+
                 } else {
 
                     console.error(
@@ -1613,14 +1917,14 @@ second_file.addEventListener("change", function () {
     updatedfilename.innerText =
         selectedFile.name +
         myfiledate;
-   
+
 });
 
 
 
 
 function sortTextarea(text) {
-    var sortedText =""
+    var sortedText = ""
     if (typeof text != "undefined") {
         let lines = text.split('\n');
         lines.sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
@@ -1655,7 +1959,7 @@ function export_verbs_csv() {
 
         // Only add 'country' column if present
         const row = country ? [original, translation, country].join(delimiter)
-                            : [original, translation].join(delimiter);
+            : [original, translation].join(delimiter);
         csv += row + "\n";
     });
 
@@ -1687,9 +1991,9 @@ function setPostTranslationReplace(postTranslationReplace) {
 
 
 var obj_csv = {
-    size:0,
-    dataFile:[]
-    };
+    size: 0,
+    dataFile: []
+};
 
 const importInput = document.getElementById("importPost");
 
@@ -1715,7 +2019,7 @@ importInput.addEventListener("change", function (event) {
 
 });
 function parseData(data) {
-   
+
     let lbreak = data.split("\n");
     let verbsText = "";
 
@@ -1740,13 +2044,20 @@ function parseData(data) {
     messageBox("info", "Import ready");
 }
 
+// Returns the translation of an English text, or the English text if there is none.
+// Variable parts are written as {name}: tr("{count} models loaded.", { count: 5 })
+function tr(text, values = {}) {
+    const translated = optionTranslations[text] || text;
+    return translated.replace(/\{(\w+)\}/g, (match, name) => name in values ? values[name] : match);
+}
+
 function messageBox(type, message) {
     var myWindow = window.self;
-    cuteAlert({
+    return cuteAlert({
         type: type,
-        title: "Message",
-        message: message,
-        buttonText: "OK",
+        title: tr("Message"),
+        message: tr(message),
+        buttonText: tr("OK"),
         myWindow: myWindow,
         closeStyle: "alert-close",
     });
@@ -1844,7 +2155,7 @@ function getReplaceForLocale(stored, localeUpper) {
     return "";
 }
 
-    // ============================================================
+// ============================================================
 // BACKUP & RESTORE SETTINGS
 // ============================================================
 
@@ -1871,7 +2182,8 @@ document.getElementById("backupSettings").addEventListener("click", function () 
             "Auto_spellcheck", "Auto_review_OpenAI", "ForceFormal", "DefGlossary",
             "WPTFscreenWidth", "strictValidate", "autoCopyClip", "DisableAutoClose",
             "LocalOllama", "noPeriod", "DebugMode", "noUI",
-            "DownloadPath", "noChevrons"
+            "DownloadPath", "noChevrons",
+            "apikeyMeta", "MetaSelect", "disableValidation"
         ];
 
         const backup = {};
@@ -1894,7 +2206,7 @@ document.getElementById("backupSettings").addEventListener("click", function () 
         a.click();
         URL.revokeObjectURL(url);
 
-        messageBox("info", "Settings backup created:<br><strong>" + filename + "</strong>" +"<br>The glossary files are not within the backup!<br>You need to load them again after restoring!");
+        messageBox("info", tr("Settings backup created:<br>{file}<br>The glossary files are not within the backup!<br>You need to load them again after restoring!", { file: filename }));
     });
 });
 
@@ -1916,12 +2228,12 @@ document.getElementById("restoreFile").addEventListener("change", function (even
 
             // Basic validation: check it looks like a WPTF backup
             if (typeof restored !== "object" || Array.isArray(restored)) {
-                throw new Error("Invalid backup file format.");
+                throw new Error(tr("Invalid backup file format."));
             }
 
             chrome.storage.local.set(restored, function () {
                 if (chrome.runtime.lastError) {
-                    messageBox("error", "Restore failed:<br>" + chrome.runtime.lastError.message);
+                    messageBox("error", tr("Restore failed:<br>{error}", { error: chrome.runtime.lastError.message }));
                     return;
                 }
 
@@ -1931,7 +2243,7 @@ document.getElementById("restoreFile").addEventListener("change", function (even
             });
 
         } catch (err) {
-            messageBox("error", "Failed to read backup file:<br>" + err.message);
+            messageBox("error", tr("Failed to read backup file:<br>{error}", { error: err.message }));
         }
     };
     reader.readAsText(file);
@@ -1975,8 +2287,9 @@ function initPromptButtons() {
             if (text == null) {
                 cuteAlert({
                     type: "info",
-                    title: "No prompt available",
-                    message: `There's no bundled prompt for "${name}" yet.`,
+                    title: tr("No prompt available"),
+                    message: tr("There's no bundled prompt for {name} yet.", { name }),
+                    buttonText: tr("OK"),
                     myWindow: window.self,
                 });
                 return;
@@ -1984,17 +2297,17 @@ function initPromptButtons() {
 
             cuteAlert({
                 type: "question",
-                title: "Load prompt",
-                message: `Load the "${name}" prompt from file?`,
-                confirmText: "Load",
-                cancelText: "Cancel",
+                title: tr("Load prompt"),
+                message: tr("Load the {name} prompt from file?", { name }),
+                confirmText: tr("Load"),
+                cancelText: tr("Cancel"),
                 myWindow: window.self,
             }).then((e) => {
                 if (e !== "confirm") return;
                 field.value = text;   // already fetched — no second request
             });
         });
-  });
+    });
 }
 // ── Backup-prompt-to-file buttons ─────────────────────────────
 // reuses `api` and targetFieldFor() from the load code
@@ -2019,7 +2332,7 @@ async function backupPrompt(name, text) {
         });
     } finally {
         setTimeout(() => URL.revokeObjectURL(url), 10000);
-  }
+    }
 }
 
 function initBackupPromptButtons() {
@@ -2034,12 +2347,12 @@ function initBackupPromptButtons() {
             } catch (err) {
                 console.error(err);
                 cuteAlert({
-                    type: "error", title: "Backup failed",
-                    message: err.message, myWindow: window.self
+                    type: "error", title: tr("Backup failed"),
+                    message: err.message, buttonText: tr("OK"), myWindow: window.self
                 });
             }
         });
-  });
+    });
 }
 
 // returns the prompt text, or null if the folder has no usable .txt
