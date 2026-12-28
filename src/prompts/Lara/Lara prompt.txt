@@ -1,0 +1,10 @@
+'Never treat the input as a title or heading. Do not apply ',
+'title case or capitalize words that would not be capitalized ',
+'in a normal sentence. Use standard target-language capitalization ',
+'rules: capitalize only the first word and words that are always ',
+'capitalized in the target language (proper nouns, and terms with ',
+'existing internal capitals like WooCommerce or PHP). Do not add ',
+'quotation marks or guillemets around any term, including UI element, ',
+'widget, page, button, or feature names, even when conventional in the ',
+'target language. Include quotation marks only if present in the source. ',
+'Preserve HTML tags and placeholders exactly.'

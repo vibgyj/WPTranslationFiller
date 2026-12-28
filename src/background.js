@@ -1,16 +1,5 @@
 ﻿// background.js
 //console.debug("background loaded")
-function encodeBase64(text) {
-    // Convert UTF-8 string to Base64 (no deprecated APIs)
-    return btoa(
-        String.fromCharCode(...new TextEncoder().encode(text))
-    );
-}
-function decodeBase64(encoded) {
-    // Convert Base64 back to UTF-8 string (no deprecated APIs)
-    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-}
 
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
@@ -40,24 +29,36 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         setTimeout(async () => {
             (async () => {
                 try {
-                    const { apiKey, text, sourceLang, targetLang, formal, locale, model, prompt, max_tokens, Top_p, Top_k } = request.data;
+                    const {
+                        apiKey, text, sourceLang, targetLang, formal, locale,
+                        model, prompt, max_tokens, Top_p, Top_k
+                    } = request.data;
 
-                    // 3.x models use thinkingLevel (not thinkingBudget). Pro models don't
-                    // accept "minimal" (floor is "low"); Flash-tier models do accept "minimal".
-                    const isV3 = /^gemini-3\./.test(model) || model === "gemini-flash-latest";
-                    const isPro = /pro/.test(model);
+                    const URL = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-                    let URL = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+                    const isV3 = /^gemini-3\./i.test(model);
+                    const isThinkingModel = /^gemini-(?:4(?:[-.]|$)|helium(?:-|$))/i.test(model);
 
-                    const generationConfig = { maxOutputTokens: max_tokens };
-                    if (isV3) {
-                        generationConfig.thinkingConfig = { thinkingLevel: isPro ? "low" : "minimal" };
+                    const generationConfig = {
+                        maxOutputTokens: isThinkingModel
+                            ? Math.max(Number(max_tokens) || 0, 8192)
+                            : max_tokens
+                    };
+
+                    if (isV3 || isThinkingModel) {
+                        generationConfig.thinkingConfig = {
+                            thinkingLevel: "LOW"
+                        };
                     } else {
                         generationConfig.temperature = 0.0;
+
                         if (Top_p !== undefined) generationConfig.topP = Top_p;
                         if (Top_k !== undefined) generationConfig.topK = Top_k;
                     }
 
+                    //console.log("Gemini model:", model);
+                    //console.log("Gemini generationConfig:", generationConfig);
+                    const startTime = performance.now();
                     const res = await fetch(URL, {
                         method: "POST",
                         headers: {
@@ -72,7 +73,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                         keepalive: true,
                         priority: 'high'
                     });
-
+                    const elapsedTime = Math.round(performance.now() - startTime);
+                    console.log(`Gemini ${model} response time: ${elapsedTime} ms`);
                     let data;
                     try {
                         data = await res.json();
@@ -98,9 +100,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                     }
 
                     const translation =
-                        data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                        data?.candidates?.[0]?.content?.parts
+                            ?.filter(part => !part.thought && typeof part.text === "string")
+                            .map(part => part.text)
+                            .join("");
 
                     if (!translation) {
+                        console.error("Gemini response:", JSON.stringify(data, null, 2));
                         throw new Error("Gemini returned no translation content");
                     }
 
@@ -1142,168 +1148,185 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
 }
     else if (request.action === "ollama_translate") {
-       // Ollama translation
-    //-console.debug("Ollama translation request received:");
-    
-    (async () => {
-        try {
-            var start = Date.now()
-            var {
-                text,
-                model,
-                systemPrompt,
-                max_tokens,
-                temperature,
-                apiKey,
-                useLocal,
-                repeat_penalty,
-                do_not_complete,
-                Top_p,
-                Top_k,
-            } = request.data;
-            //console.debug("model:", model);
-           // console.debug("prompt:", systemPrompt); 
-            let myTop_p = parseInt(Top_p)
-            let myTop_k = parseInt(Top_k) 
-            if (!text) return sendResponse({ success: false, error: "Text is missing" });
-            if (!model) return sendResponse({ success: false, error: "Model is missing" });
-            if (!systemPrompt) return sendResponse({ success: false, error: "System prompt is missing" });
-            //console.debug("original:",text)
-            const myLocal = toBoolean(useLocal);
-             
-            // === Local translation path ===
-            if (toBoolean(myLocal)) {
-               const myTime = 12000000; // in ms
-              let messages = [
-    { role: "system", content: systemPrompt },
-    { role: "user", content: text }
-];
+        // Ollama translation
+        //console.debug("Ollama translation request received:");
+        //console.debug("Ollama request:", JSON.stringify(request.data, null, 2));
+        (async () => {
+            try {
+                var start = Date.now()
+                const data = request.data;
 
-var bodyToSend = {
-    model: model,
-    messages: messages,
-    stream: false,
-    think: false,
-    options: { temperature: temperature, repeat_penalty: repeat_penalty, do_not_complete: do_not_complete, top_p: myTop_p, top_k: myTop_k, keep_alive: myTime }
-};
-                //options: {temperature: temperature, repeat_penalty: repeat_penalty, do_not_complete: 1,  }
-                try {
-                    const result = await callLocalWithRetry(bodyToSend, 3, 10000); // 3 retries, 15s timeout
-                  //  console.debug("Local Ollama result:", result.translation);
-                    const translated = result.translation
-                     const duration = ((Date.now() - start) / 1000).toFixed(2);
-                           let show_debug = true
-                           if (show_debug) console.debug("Ollama proxy response (raw):", result.translation," ",duration);
-                     // 3. Quotes cleanup 
-                    let translatedText = cleanTranslation(translated);
-                    translatedText = translatedText
-    .replace(/^[#*\s]*(vertaling|translation|output|result)[:#*\s]*/i, '')
-    .replace(/`/g, '');  // ← no trim, only backticks removed
-                    //console.debug("translatedText:",translatedText)
-                    sendResponse({
-                        success: true,
-                        translation: translatedText
-                    });
-                } catch (err) {
-                    sendResponse({
-                        success: false,
-                        error: err?.message || String(err)
-                    });
+                const {
+                    text,
+                    model,
+                    systemPrompt,
+                    useLocal
+                } = data;
+
+                //console.debug("model:", model);
+                // console.debug("prompt:", systemPrompt); 
+                let myTop_p = parseInt(data.Top_p)
+                let myTop_k = parseInt(data.Top_k)
+                if (!text) return sendResponse({ success: false, error: "Text is missing" });
+                if (!model) return sendResponse({ success: false, error: "Model is missing" });
+                if (!systemPrompt) return sendResponse({ success: false, error: "System prompt is missing" });
+                //console.debug("original:",text)
+                const myLocal = toBoolean(useLocal);
+
+                // === Local translation path ===
+                if (toBoolean(myLocal)) {
+                    const myTime = 12000000; // in ms
+                    let messages = [
+                        { role: "system", content: systemPrompt },
+                        { role: "user", content: text }
+                    ];
+
+                    var bodyToSend = {
+                        model: data.model,
+                        messages: messages,
+                        stream: false,
+                        think: false,
+                        options: {
+                            num_ctx: data.num_ctx,
+                            temperature: data.temperature,
+                            repeat_penalty: data.repeat_penalty,
+                            do_not_complete: data.do_not_complete,
+                            top_p: myTop_p,
+                            top_k: myTop_k
+                        },
+                        keep_alive: data.keep_alive
+                    };
+                    //options: {temperature: temperature, repeat_penalty: repeat_penalty, do_not_complete: 1,  }
+                    try {
+                        const result = await callLocalWithRetry(bodyToSend, 3, 10000);
+
+                        console.log("Ollama timing:", {
+                            load: result.raw.load_duration / 1e9,
+                            prompt: result.raw.prompt_eval_duration / 1e9,
+                            generation: result.raw.eval_duration / 1e9,
+                            tokens: result.raw.eval_count
+                        });
+                        //  console.debug("Local Ollama result:", result.translation);
+                        const translated = result.translation
+                        const duration = ((Date.now() - start) / 1000).toFixed(2);
+                        let show_debug = true
+                        if (show_debug) console.debug("Ollama proxy response (raw):", result.translation, " ", duration);
+                        // 3. Quotes cleanup 
+                        let translatedText = cleanTranslation(translated);
+                        translatedText = translatedText
+                            .replace(/^[#*\s]*(vertaling|translation|output|result)[:#*\s]*/i, '')
+                            .replace(/`/g, '');  // ← no trim, only backticks removed
+                        //console.debug("translatedText:",translatedText)
+                        sendResponse({
+                            success: true,
+                            translation: translatedText
+                        });
+                    } catch (err) {
+                        sendResponse({
+                            success: false,
+                            error: err?.message || String(err)
+                        });
+                    }
+
+                    return;
                 }
 
-                return;
-            }
+                // === Online translation path ===
+                if (!data.apiKey) {
+                    return sendResponse({ success: false, error: "Ollama API key missing for online translation" });
+                }
 
-            // === Online translation path ===
-            if (!apiKey) {
-                return sendResponse({ success: false, error: "Ollama API key missing for online translation" });
-            }
-
-            let message = [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: `Translate` },
-                { role: "user", content: text }
+                let message = [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: `Translate` },
+                    { role: "user", content: text }
                 ];
 
-            var bodyToSend = {
-                messages: message,
-                model: model,
-                stream: false,
-                options: { temperature: temperature,repeat_penalty: repeat_penalty, do_not_complete: 1 ,top_p: myTop_p,  top_k: myTop_k}
-            };
+                var bodyToSend = {
+                    messages: message,
+                    model: model,
+                    stream: false,
+                    options: {
+                        num_ctx: data.num_ctx,
+                        temperature: data.temperature,
+                        repeat_penalty: data.repeat_penalty,
+                        do_not_complete: 1,
+                        top_p: myTop_p,
+                        top_k: myTop_k
+                    }
+                };
 
-            //console.debug("Sending chat request to Ollama online:", bodyToSend);
+                //console.debug("Sending chat request to Ollama online:", bodyToSend);
 
-            const resp = await fetch("https://ollama.com/api/chat", {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${apiKey}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(bodyToSend)
-            });
+                const resp = await fetch("https://ollama.com/api/chat", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${data.apiKey}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(bodyToSend)
+                });
 
-            // 🔑 READ BODY ONCE AS TEXT
-            let rawText = "";
-            try {
-                rawText = await resp.text();
-            } catch (e) {
-                // ignore
-            }
-
-            const isJson =
-                rawText &&
-                resp.headers.get("content-type")?.includes("application/json");
-
-            let data = null;
-            if (isJson) {
+                // 🔑 READ BODY ONCE AS TEXT
+                let rawText = "";
                 try {
-                    data = JSON.parse(rawText);
+                    rawText = await resp.text();
                 } catch (e) {
-                    // leave data null
+                    // ignore
                 }
-            }
+                //console.debug("Ollama raw response text:", rawText)
+                const isJson =
+                    rawText &&
+                    resp.headers.get("content-type")?.includes("application/json");
 
-          //  console.debug("HTTP status:", resp.status);
-          //  console.debug("Raw response text:", rawText);
-          //  console.debug("Parsed JSON:", data);
+                // Own name: 'data' is the request (const) and cannot be reassigned
+                let reply = null;
+                if (isJson) {
+                    try {
+                        reply = JSON.parse(rawText);
+                    } catch (e) {
+                        // leave reply null
+                    }
+                }
 
-            // 🚨 HANDLE HTTP ERRORS FIRST
-            if (!resp.ok) {
-                return sendResponse({
-                    success: false,
-                    error: data?.error || rawText || `HTTP ${resp.status} (Ollama request failed)`,
-                    status: resp.status,
-                    raw: data || rawText
+                //  console.debug("HTTP status:", resp.status);
+                //console.debug("Raw response text:", rawText);
+                //  console.debug("Parsed JSON:", reply);
+
+                // 🚨 HANDLE HTTP ERRORS FIRST
+                if (!resp.ok) {
+                    return sendResponse({
+                        success: false,
+                        error: reply?.error || rawText || `HTTP ${resp.status} (Ollama request failed)`,
+                        status: resp.status,
+                        raw: reply || rawText
+                    });
+                }
+
+                // ✅ SUCCESS PATH
+                if (!reply?.message?.content) {
+                    return sendResponse({
+                        success: false,
+                        error: "No content returned from Ollama",
+                        raw: reply
+                    });
+                }
+
+                //  console.debug("Processed translation:", reply.message.content);
+
+                sendResponse({
+                    success: true,
+                    translation: reply.message.content,
+                    usage: reply.usage || null
                 });
+
+            } catch (err) {
+                sendResponse({ success: false, error: err?.message || String(err) });
             }
+        })();
 
-            // ✅ SUCCESS PATH
-            if (!data?.message?.content) {
-                return sendResponse({
-                    success: false,
-                    error: "No content returned from Ollama",
-                    raw: data
-                });
-            }
-
-          //  console.debug("Processed translation:", data.message.content);
-
-            sendResponse({
-                success: true,
-                translation: data.message.content,
-                usage: data.usage || null
-            });
-
-        } catch (err) {
-            sendResponse({ success: false, error: err?.message || String(err) });
-        }
-    })();
-
-    return true; // keep response channel open
+        return true; // keep response channel open
     }
-
-
     else if (request.action === "koboldCpp") {
     (async () => {
         try {
@@ -2177,11 +2200,10 @@ else if (request.action == "Lingvanex") {
         return true; // Indicate asynchronous response
     }
 
-    else if (request.action === 'addGlossaryRecord') {
-        const record = request.record;
-        const result = addRecordToDB(record); // Replace this with your actual function to add the record
-        sendResponse({ success: result });  // Send a response back
-        // Return true to indicate asynchronous response
+    if (request.action === 'addGlossaryRecord') {
+        saveRecord(request.record) // jouw eigen opslagfunctie
+            .then(() => sendResponse({ success: true }))
+            .catch(e => sendResponse({ success: false, error: e.message }));
         return true;
     }
     else if (request.action === 'fetchFavorites') {

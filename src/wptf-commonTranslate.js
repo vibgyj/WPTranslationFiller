@@ -4667,7 +4667,7 @@ function delay(ms) {
 async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosoft, apikeyKimi, apikeyOpenAI, apikeyMistral, apikeyClaude, apikeyDeepSeek, apikeyTranslateio, apikeyNLP, OpenAIPrompt, transsel, destlang, postTranslationReplace, preTranslationReplace, formal, convertToLower, DeeplFree, OpenAISelect, MistralSelect, openAIWait, OpenAItemp, spellCheckIgnore, deeplGlossary, OpenAITone, DeepLWait, openAiGloss, ClaudePrompt, ClaudeModel, apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, apikeyLingvanex, apikeyGemini, GeminiModel, GeminiPrompt, LMStudioWait, apikeyOpenRouter, OpenRouterSelect, apikeygroq, groqSelect, BatchSize, KimiSelect, CerebrasSelect, laraAccessKeyId, laraAccessKeySecret, apikeyMeta, MetaSelect) {
 
     var myheader = document.querySelector('header');
-
+    //console.debug("transsel:", transsel) 
     progressbar = document.querySelector(".indeterminate-progress-bar");
     inprogressbar = document.querySelector(".indeterminate-progress-bar__progress")
     if (progressbar == null) {
@@ -4712,6 +4712,15 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             OpenAITone,
             openAiGloss,
             BatchSize)
+    }
+    else if (transsel == "Ollama") {
+        //let ollamaBatchSize = 8; // standaard 8 lokaal, 25 online
+        
+        await translatePageOllama(
+            apikeyOllama, LocalOllama, ollamaModel, ollamaPrompt, destlang,
+            preTranslationReplace, postTranslationReplace, formal, convertToLower,
+            spellCheckIgnore, OpenAITone, openAiGloss
+        );
     }
     else if (transsel == "cerebras") {
         let URL = "https://api.cerebras.ai/v1/chat/completions";

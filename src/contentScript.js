@@ -68,14 +68,6 @@ var parrotActive;
 var nameDiff = false;
 
 
-const checkedProp = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked");
-Object.defineProperty(HTMLInputElement.prototype, "checked", {
-    ...checkedProp,
-    set(value) {
-        if (value && this.type === "checkbox") console.trace("checkbox aan:", this);
-        checkedProp.set.call(this, value);
-    }
-});
 function getGlossaryUpdateContainer() {
     let container = document.getElementById("glossary-update-container");
     if (!container) {
@@ -190,7 +182,7 @@ async function checkGlossaryUpdate(locale, slug, msgid) {
     try {
         const res = await fetch(url, { method: "HEAD", cache: "no-store" });
         const lastModified = res.headers.get("last-modified");
-        console.log(`[${slug}] status:`, res.status, "last-modified:", lastModified);
+       // console.log(`[${slug}] status:`, res.status, "last-modified:", lastModified);
         if (!res.ok || !lastModified) return; // bv. geen formal glossary voor deze locale
 
         const stored = localStorage.getItem(key);
@@ -199,10 +191,10 @@ async function checkGlossaryUpdate(locale, slug, msgid) {
             localStorage.setItem(key, lastModified);
             console.log(`[${slug}] Eerste keer, opgeslagen`);
         } else if (stored !== lastModified) {
-            console.log(`[${slug}] Gewijzigd, melding tonen`);
+           // console.log(`[${slug}] Gewijzigd, melding tonen`);
             await showGlossaryUpdateNotice(msgid, lastModified, () => localStorage.setItem(key, lastModified));
         } else {
-            console.log(`[${slug}] Ongewijzigd`);
+            //console.log(`[${slug}] Ongewijzigd`);
         }
     } catch (e) {
         console.error(`[${slug}] Glossary-check mislukt:`, e);
@@ -211,12 +203,11 @@ async function checkGlossaryUpdate(locale, slug, msgid) {
 
 (async () => {
     if (!isGlossaryProjectPage()) {
-        console.log("Glossary-check overgeslagen: geen projectpagina");
+        //console.log("Glossary-check overgeslagen: geen projectpagina");
         return;
     }
 
     const raw = await checkLocale();
-    console.log("Glossary-check, locale:", raw);
     if (!raw || raw.toLowerCase() === "en") return;
 
     const locale = raw.toLowerCase().replace(/_/g, "-"); // nl_be → nl-be
@@ -357,15 +348,25 @@ if (document.body) {
 
 // ─── Tooltip handler ─────────────────────────────────────────
 function setupTooltipHandler() {
+    const TOOLTIP_HIDE_DELAY = 5000; // milliseconden
+    let tooltipTimer = null;
+
     document.addEventListener("mouseover", (event) => {
         const tooltip = document.querySelector(".ui-tooltip");
         if (event.target.closest(".has-tooltip") && tooltip) {
             tooltip.style.display = "block";
-            setTimeout(() => {
-                if (!tooltip.matches(":hover") && !event.target.matches(":hover") && !event.target.closest(".dropdown")) {
-                    tooltip.style.display = "none";
+            clearTimeout(tooltipTimer); // vorige timer stoppen
+
+            const hideIfLeft = () => {
+                if (event.target.closest(".dropdown")) return;
+                if (tooltip.matches(":hover") || event.target.matches(":hover")) {
+                    // muis staat er nog op: later opnieuw controleren
+                    tooltipTimer = setTimeout(hideIfLeft, TOOLTIP_HIDE_DELAY);
+                    return;
                 }
-            }, 2000);
+                tooltip.style.display = "none";
+            };
+            tooltipTimer = setTimeout(hideIfLeft, TOOLTIP_HIDE_DELAY);
         }
     });
 
@@ -1174,11 +1175,15 @@ async function translatedButton() {
         if (event.target == modal) modal.style.display = "none";
     });
 
-    document.getElementById('add-record')?.addEventListener('click', function () {
-        let locale = checkLocale();
+    document.getElementById('add-record')?.addEventListener('click', function() {
+        const locale = checkLocale();
         const newRecord = { locale: locale.toUpperCase(), original: 'original', translation: 'origineel' };
-        chrome.runtime.sendMessage({ action: 'addGlossaryRecord', record: newRecord }, function (response) {
-            if (response.success) getGlossary();
+        chrome.runtime.sendMessage({ action: 'addGlossaryRecord', record: newRecord }, function(response) {
+            if (chrome.runtime.lastError) {
+                console.warn('[mijn addon] addGlossaryRecord:', chrome.runtime.lastError.message);
+                return;
+            }
+            if (response?.success) getGlossary();
         });
     });
 

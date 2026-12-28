@@ -53,7 +53,7 @@ const LOCALE_TO_LANGUAGE = {
     if (typeof stripPromptComments === "function") {
         ollamaPrompt = stripPromptComments(ollamaPrompt);
     }
-    console.debug("glossary:", convertedGlossary)
+    //console.debug("glossary:", convertedGlossary)
     let myprompt = await ollamaPrompt.replaceAll("{{OpenAiGloss}}", convertedGlossary);
     myprompt =  await myprompt.replaceAll("{{TEXT}}", originalPreProcessed);
     //myprompt = ollamaPrompt
@@ -76,22 +76,23 @@ const LOCALE_TO_LANGUAGE = {
     
     return new Promise((resolve, reject) => {
                        
-                        chrome.runtime.sendMessage({
-                            action: "ollama_translate",
-                            data: {
-                                text: originalPreProcessed,                          // string to translate
-                                apiKey: apikeyOllama,                   // your API key
-                                systemPrompt:myprompt,                // string, e.g., "Translate EN → NL, formal"
-                                model: mymodel,          // example model, must exist
-                                temperature: 0,                    // optional
-                                max_tokens: max_Tokens,                      // required by background
-                                useLocal: LocalOllama,
-                                repeat_penalty: 1.0,
-                                do_not_complete: 1,
-                                Top_p,
-                                Top_k
-                            }
-                        }, async (response) => {
+        chrome.runtime.sendMessage({
+            action: "ollama_translate",
+            data: {
+                text: originalPreProcessed,
+                apiKey: apikeyOllama,
+                systemPrompt: myprompt,
+                model: mymodel,
+                temperature: 0,
+                max_tokens: max_Tokens,
+                useLocal: LocalOllama,
+                repeat_penalty: 1.0,
+                do_not_complete: 1,
+                Top_p,
+                Top_k,
+                keep_alive: -1
+            }
+        }, async (response) => {
 							
                             if (!response) {
                                 hideTranslationSpinner();
