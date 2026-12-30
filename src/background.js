@@ -40,9 +40,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                     const isThinkingModel = /^gemini-(?:4(?:[-.]|$)|helium(?:-|$))/i.test(model);
 
                     const generationConfig = {
-                        maxOutputTokens: isThinkingModel
-                            ? Math.max(Number(max_tokens) || 0, 8192)
-                            : max_tokens
+                        // Thinking tokens count too, so a low limit cuts off the translation
+                        maxOutputTokens: Math.max(Number(max_tokens) || 0, 8192)
                     };
 
                     if (isV3 || isThinkingModel) {
