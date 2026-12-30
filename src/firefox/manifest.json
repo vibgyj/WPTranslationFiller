@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WordPress Translation Filler Extended",
-  "version": "4.1.26",
+  "version": "4.1.27",
   "description": "Automatically populate translations by using a selectable API",
   "content_security_policy": {
     "extension_pages": "script-src 'self' ; object-src 'self'"
@@ -16,7 +16,7 @@
       "matches": [ "<all_urls>" ]
     },
     {
-      "resources": [ "contentSript.js" ],
+      "resources": [ "contentScript.js" ],
       "matches": [ "<all_urls>" ]
     },
     {
@@ -70,7 +70,6 @@
   ],
   "options_ui": {
     "page": "wptf-options.html",
-    "browser_style": true,
     "open_in_tab": true
   },
   "permissions": [
@@ -103,8 +102,15 @@
     "*://api.openai.com/*",
     "*://api.anthropic.com/*",
     "*://cors-anywhere.herokuapp.com/*",
-    "*://ws-jfu0174yr92bwsnt.ap-southeast-1.maas.aliyuncs.com/*",
-    "*://dashscope-intl.aliyuncs.com/*"
+    "*://dashscope-intl.aliyuncs.com/*",
+    "*://api.groq.com/*",
+    "*://api.mistral.ai/*",
+    "*://api.moonshot.ai/*",
+    "*://openrouter.ai/*",
+    "*://api.meta.ai/*",
+    "*://api.laratranslate.com/*",
+    "*://api.nlpcloud.io/*",
+    "*://localhost/*"
   ],
   "optional_host_permissions": [
     "*://translate.wordpress.org/*",
@@ -118,17 +124,21 @@
     {
       "matches": [ "https://translate.wordpress.org/*" ],
       "js": [
+        "wptf-inject.js",
         "wptf-functions.js",
-        "wptf-LMStudioTrans.js",
         "wptf-NLPCloudTrans.js",
+        "wptf-LMStudioTrans.js",
         "wptf-GeminiTrans.js",
+        "wptf-groqTrans.js",
+        "wptf-koboldcppTrans.js",
+        "wptf-lingvanexTrans.js",
+        "wptf-Laratrans.js",
+        "wptf-discussion.js",
         "wptf-ollamaTrans.js",
         "wptf-translatio_io.js",
         "wptf-buildstats.js",
         "wptf-database.js",
-        "wptf-inject.js",
         "wptf-deeplGloss.js",
-        "wptf-groqTrans.js",
         "wptf-mark_glossary.js",
         "wptf-spellcheck.js",
         "wptf-purify.min.js",
@@ -136,40 +146,40 @@
         "wptf-consistency.js",
         "jsstore.js",
         "jsstore.worker.js",
-        "wptf-commonTranslate.js",
         "wptf-ClaudeTrans.js",
-        "wptf-KimiTrans.js",
-        "wptf-koboldcppTrans.js",
         "wptf-openAITrans.js",
         "wptf-openRouter.js",
         "wptf-deeplTrans.js",
         "wptf-DeepSeekTrans.js",
+        "wptf-KimiTrans.js",
         "wptf-LibreTrans.js",
-        "wptf-MistralTrans.js",
         "wptf-googleTrans.js",
         "wptf-microsoftTrans.js",
+        "wptf-MistralTrans.js",
+        "wptf-commonTranslate.js",
         "jsdiff.js",
         "wptf-checkGlossary.js",
         "wptf-importfile.js",
         "wptf-database-maintenance.js",
         "wptf-populatewithTM.js",
-        "wptf-review.js",
-        "wptf-testRunner.js",
+        "wptf_review.js",
         "wptf_Fetch_themes.js",
         "wptf-translatePageGemini.js",
+        "wptf-translatePageOllama.js",
         "wptf-translatePageGroq.js",
-        "wptf-translatePageKimi.js",
         "wptf-translatePageClaude.js",
+        "wptf-translatePageKimi.js",
+        "wptf-translatePageKoboldCPP.js",
         "wptf-translatePageOpenAI.js",
         "wptf-translatePageOpenRouter.js",
         "contentScript.js"
       ],
-      "css": [ "wptf-style.css" ]
+      "css": [ "wptf-cute-alert.css", "wptf-style.css" ]
     }
   ],
   "browser_specific_settings": {
     "gecko": {
-      "strict_min_version": "128.0",
+      "strict_min_version": "145.0",
       "id": "{543c6b62-63aa-48b6-a5a0-10e65ce879df}",
       "data_collection_permissions": {
         "required": [ "none" ]

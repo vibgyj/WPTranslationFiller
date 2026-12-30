@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WordPress Translation Filler Extended",
-  "version": "4.1.26",
+  "version": "4.1.27",
   "description": "Automatically populate translations by using a selectable API",
   "content_security_policy": {
     "extension_pages": "script-src 'self' ; object-src 'self'"
@@ -28,10 +28,6 @@
         "wptf-cute-alert.js",
         "wptf-glossary.csv",
         "locales/*.json",
-        "wptf-tests.json",
-        "wptf-testResults.js",
-        "wptf-testResults.html",
-        "wptf-testRunner.js",
         "Changelog.txt",
         "en-gb.json"
       ],
@@ -91,6 +87,8 @@
         "wptf-inject.js",
         "wptf-functions.js",
         "wptf-NLPCloudTrans.js",
+        "wptf-Laratrans.js",
+        "wptf-discussion.js",
         "wptf-LMStudioTrans.js",
         "wptf-GeminiTrans.js",
         "wptf-lingvanexTrans.js",
@@ -111,6 +109,7 @@
         "wptf-ClaudeTrans.js",
         "wptf-koboldcppTrans.js",
         "wptf-openAITrans.js",
+        "wptf-openRouter.js",
         "wptf-deeplTrans.js",
         "wptf-DeepSeekTrans.js",
         "wptf-LibreTrans.js",
@@ -124,8 +123,6 @@
         "wptf-database-maintenance.js",
         "wptf-populatewithTM.js",
         "wptf_review.js",
-        "wptf-testResults.js",
-        "wptf-testRunner.js",
         "wptf_Fetch_themes.js",
         "wptf-translatePageGemini.js",
         "wptf-translatePageOllama.js",

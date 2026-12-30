@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WordPress Translation Filler Extended",
-  "version": "4.1.26",
+  "version": "4.1.27",
   "description": "Automatically populate translations by using a selectable API",
   "content_security_policy": {
     "extension_pages": "script-src 'self' ; object-src 'self'"
@@ -32,8 +32,7 @@
         "en-gb.json"
       ],
       "matches": [
-	   "https://translate.wordpress.org/*",
-	   "http://localhost/*"
+        "https://translate.wordpress.org/*"
       ]
     }
   ],
@@ -82,26 +81,24 @@
   "content_scripts": [
     {
       "matches": [
-	    "https://translate.wordpress.org/*",
-		"http://localhost/*"
+        "https://translate.wordpress.org/*"
       ],
       "js": [
         "wptf-inject.js",
         "wptf-functions.js",
-        "wptf-discussion.js",
-        "wptf-Laratrans.js",
         "wptf-NLPCloudTrans.js",
+        "wptf-Laratrans.js",
+        "wptf-discussion.js",
         "wptf-LMStudioTrans.js",
         "wptf-GeminiTrans.js",
-        "wptf-groqTrans.js",
-        "wptf-KimiTrans.js",
         "wptf-lingvanexTrans.js",
+        "wptf-KimiTrans.js",
         "wptf-ollamaTrans.js",
         "wptf-translatio_io.js",
         "wptf-buildstats.js",
         "wptf-database.js",
         "wptf-deeplGloss.js",
-        "wptf-koboldcppTrans.js",
+        "wptf-groqTrans.js",
         "wptf-mark_glossary.js",
         "wptf-spellcheck.js",
         "wptf-purify.min.js",
@@ -110,6 +107,7 @@
         "jsstore.js",
         "jsstore.worker.js",
         "wptf-ClaudeTrans.js",
+        "wptf-koboldcppTrans.js",
         "wptf-openAITrans.js",
         "wptf-openRouter.js",
         "wptf-deeplTrans.js",

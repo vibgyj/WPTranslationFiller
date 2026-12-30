@@ -222,3 +222,7 @@ Version 4.1.24 Added Gemini models and improved behaviour for model V4 types
 Version 4.1.25 Fixed a wrong glossary check result, it was not checking the whole word, now it will check the whole word
 Version 4.1.25 Fixed a problem with checking a translation containing a label "Local", it was added into the translation, now it will not be added into the translation
 Version 4.1.26 Fixed single line translation with Gemini, translations were sometimes cut off or empty because the token limit was too low
+Version 4.1.26 Fixed the glossary for single line translation with Gemini, the terms were not sent in the correct format
+Version 4.1.26 Added page translation with Gemini, rows are now sent in batches, this way it will be faster
+Version 4.1.27 Chrome: added missing scripts and removed test files from the manifest
+Version 4.1.27 Firefox: added missing scripts and permissions, options can now be opened from the add-ons manager
