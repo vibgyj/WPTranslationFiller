@@ -4835,6 +4835,13 @@ async function translatePage(apikey, apikeyCerebras, apikeyDeepl, apikeyMicrosof
             spellCheckIgnore, OpenAITone, openAiGloss, BatchSize
         );
     }
+    else if (transsel == "gemini") {
+        result = await translatePageGemini(
+            apikeyGemini, GeminiPrompt, GeminiModel, destlang,
+            preTranslationReplace, postTranslationReplace, formal, convertToLower,
+            spellCheckIgnore, OpenAITone, openAiGloss, BatchSize
+        );
+    }
     else {
 
         var vartime = 100;

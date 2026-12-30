@@ -80,6 +80,8 @@ var DryRun = true;
 //                     compound (e.g. "site" must not be found in "website").
 //   compoundHeads   : exact terms that may still START a compound word
 //                     ("site" in "sitebeheerder", never in "website").
+//   wrongForms      : wrong word -> correct word; the wrong one is always reported
+//                     (optional).
 //   singular(word)  : reduce a word to a comparison stem, i.e. strip the plural.
 //   inflectionMatch : is `tok` an inflected form of candidate `cand`? Return
 //                     false to disable inflection tolerance for a language.
@@ -102,6 +104,11 @@ const LOCALES = {
         // or "log" (logo, login, logisch): those would accept unrelated words.
         compoundHeads: ['site', 'website', 'content', 'alt-text'],
         compoundMinRest: 3,   // the part after the term must be at least this long
+        // WRONG FORMS: words that are never accepted as a glossary translation,
+        // with the correct form. Needed because the tolerant matching sees
+        // "berichttypes" as a form of "berichttype" / "berichttypen". Whole words
+        // only, lowercase. Ignored if the glossary itself lists the wrong form.
+        wrongForms: { berichttypes: 'berichttypen' },
         // Separable verbs: a glossary translation such as "toevoegen" or
         // "aanpassen" is also accepted when the translation splits it:
         // "Voeg een product toe", "Pas de instellingen aan", or uses the
@@ -368,6 +375,10 @@ function buildConfig(options) {
         // --- selectors: editor (per-row mode) -------------------------------
         glossaryWordSelector: '.glossary-word',
         translationTextSelector: '.translation-text',
+        // Label the addon adds on a new line under a translation that comes from
+        // the local database. It is not part of the translation. The fixed texts
+        // are for the plain console, where __() doesn't translate.
+        localLabels: [...new Set([__('Local'), 'Local', 'Lokaal'])],
         glossaryCheckboxSelector: 'input[name="feedback_reason"][value="glossary"]',
         // Feedback reason ticked for a wrong date format.
         dateReasonSelector: 'input[name="feedback_reason"][value="style"]',
@@ -407,6 +418,7 @@ function buildConfig(options) {
         exactTerms: profile.exactTerms,
         compoundHeads: profile.compoundHeads || [],
         compoundMinRest: profile.compoundMinRest || 3,
+        wrongForms: profile.wrongForms || {},
         phraseSkips,
         separableParticles: profile.separableParticles || [],
         verbStem: profile.verbStem || null,
@@ -1356,8 +1368,30 @@ function readTranslation(row, cfg) {
     const cell = row.querySelector('td.translation');
     if (!cell) return '';
     const parts = [...cell.querySelectorAll(cfg.translationTextSelector)];
-    const text = parts.length ? parts.map((n) => n.textContent).join(' ') : cell.textContent;
-    return text.trim();
+    return (parts.length ? parts : [cell])
+        .map((n) => textWithoutLocalLabel(n, cfg)).join(' ').trim();
+}
+
+// Text of an element without the addon's "Local" label (cfg.localLabels) at the
+// end. The label is only dropped when it is a separate piece of text that is
+// not preceded by a space on the same line, so a translation that really is
+// "Lokaal", or ends in " Lokaal", stays complete.
+function textWithoutLocalLabel(root, cfg) {
+    const pieces = [];
+    const collect = (node) => {
+        if (node.nodeType === 3) pieces.push(node.nodeValue || '');
+        else [...node.childNodes].forEach(collect);
+    };
+    collect(root);
+    while (pieces.length && !pieces[pieces.length - 1].trim()) pieces.pop();
+
+    const last = pieces[pieces.length - 1] || '';
+    const before = pieces.slice(0, -1).join('');
+    if (before.trim() && (cfg.localLabels || []).includes(last.trim())) {
+        const gap = (before + last.match(/^\s*/)[0]).match(/\s*$/)[0];
+        if (!gap || gap.includes('\n')) return before;
+    }
+    return pieces.join('');
 }
 
 // Returns the glossary translations of a glossary-word span. Empty, unparseable
@@ -1426,7 +1460,13 @@ function unmetGlossary(glossaryWords, translationText, cfg) {
             break;
         }
         if (found < g.count) {
-            missing.push({ word: g.word, expected: g.expectedRaw, needed: g.count, found });
+            // Rejected because of a wrong form? Then also show the correct form.
+            const words = g.candidates.flatMap((c) => c.split(/\s+/));
+            const corrections = tokens
+                .map((tok) => wrongFormOf(tok, cfg))
+                .filter((right) => right && tokenMatches(right, words, g.word, cfg));
+            const expected = [...new Set([...g.expectedRaw, ...corrections])];
+            missing.push({ word: g.word, expected, needed: g.count, found });
         }
     }
     return missing;
@@ -1461,7 +1501,16 @@ function separableSatisfied(cands, tokens, cfg) {
     }));
 }
 
+// The correct form if `tok` is a known wrong form (cfg.wrongForms), else ''.
+function wrongFormOf(tok, cfg) {
+    const forms = cfg.wrongForms || {};
+    return Object.prototype.hasOwnProperty.call(forms, tok) ? forms[tok] : '';
+}
+
 function tokenMatches(tok, candidates, sourceWord, cfg) {
+    // A known wrong form never counts, unless the glossary itself uses it.
+    if (wrongFormOf(tok, cfg) && !candidates.includes(tok)) return false;
+
     const src = normalize(sourceWord);
     const terms = cfg.exactTerms || [];
     const singular = cfg.singular || ((w) => w);

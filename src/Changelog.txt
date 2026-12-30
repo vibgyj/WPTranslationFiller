@@ -219,3 +219,5 @@ Version 4.1.22 Removed debuglog lines
 Version 4.1.23 Improved ollama local translation, it was to slow, now it will be faster and more stable
 Version 4.1.23 Added page translation with Ollama local, this way you can translate a whole page with Ollama local and online
 Version 4.1.24 Added Gemini models and improved behaviour for model V4 types
+Version 4.1.25 Fixed a wrong glossary check result, it was not checking the whole word, now it will check the whole word
+Version 4.1.25 Fixed a problem with checking a translation containing a label "Local", it was added into the translation, now it will not be added into the translation

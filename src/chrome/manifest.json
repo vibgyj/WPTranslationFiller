@@ -127,6 +127,7 @@
         "wptf-testResults.js",
         "wptf-testRunner.js",
         "wptf_Fetch_themes.js",
+        "wptf-translatePageGemini.js",
         "wptf-translatePageOllama.js",
         "wptf-translatePageGroq.js",
         "wptf-translatePageKimi.js",

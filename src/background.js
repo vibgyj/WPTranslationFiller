@@ -56,6 +56,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                         if (Top_k !== undefined) generationConfig.topK = Top_k;
                     }
 
+                    // translatePageGemini() asks for JSON, single rows for plain text
+                    if (request.data.jsonOutput) {
+                        generationConfig.responseMimeType = "application/json";
+                    }
+
                     //console.log("Gemini model:", model);
                     //console.log("Gemini generationConfig:", generationConfig);
                     const startTime = performance.now();

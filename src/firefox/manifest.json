@@ -156,6 +156,7 @@
         "wptf-review.js",
         "wptf-testRunner.js",
         "wptf_Fetch_themes.js",
+        "wptf-translatePageGemini.js",
         "wptf-translatePageGroq.js",
         "wptf-translatePageKimi.js",
         "wptf-translatePageClaude.js",

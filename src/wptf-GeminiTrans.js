@@ -35,18 +35,20 @@ async function translateWithGemini(original, destlang, record, replacePreVerb, r
     );
     originalPreProcessed = originalPreProcessed + '\u200B'
     // console.debug("Glossary:", GLOBAL_GLOSSARY) 
-    const filteredGloss = pruneGlossary(
+    // Without tags, otherwise a term like "id" matches <x id="special_var1"/>
+    // geminiGlossaryToString() is in wptf-translatePageGemini.js
+    const filteredGloss = geminiGlossaryToString(pruneGlossary(
         GLOBAL_GLOSSARY,
-        originalPreProcessed,
+        originalPreProcessed.replace(/<[^>]*>/g, " "),
         record
-    );
+    ));
 
 
     //console.debug("Filtered glossary (line breaks):", filteredGloss)
     //  const compactGloss = filteredGloss.replace(/\n+/g, "|");
     //console.debug("Filtered glossary:", compactGloss)
     // Replace glossary and language names
-    myprompt = myprompt.replaceAll("{{OpenAiGloss}}", filteredGloss);
+    myprompt = myprompt.replaceAll("{{OpenAiGloss}}", () => filteredGloss);
     //  var convertedGlossary = GLOBAL_GLOSSARY;
     //   myprompt = myprompt.replaceAll("{{OpenAiGloss}}", convertedGlossary);
 
