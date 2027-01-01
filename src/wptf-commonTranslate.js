@@ -5213,7 +5213,7 @@ function check_span_missing(row, plural_line) {
     }
     else {
         previewElem = document.querySelector("#preview-" + row + " .translation.foreign-text li:nth-of-type(1)");
-        //console.debug("previewElem 5388:", previewElem)
+        //console.debug("previewElem 5216:", previewElem)
         if (previewElem == null) {
             var ul = document.createElement("ul");
             var li1 = document.createElement("li");
@@ -5242,22 +5242,7 @@ function check_span_missing(row, plural_line) {
             li2.appendChild(myspan1);
             preview.appendChild(ul);
         }
-        else {
-
-            //console.debug("ul found:", ul)
-            var li2 = document.createElement("li");
-            // PSS 123
-            var br = document.createElement("br");
-            // li2.appendChild(br);
-            var myspan2 = document.createElement("span");
-            myspan2.className = "translation-text";
-            // li2.appendChild(myspan2);
-            previewElem.appendChild(myspan2)
-
-        }
-
     }
-
 }
 
 async function checkEntry(rowId, postTranslationReplace, formal, convertToLower, spellCheckIgnore) {

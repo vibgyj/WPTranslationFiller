@@ -24,6 +24,14 @@
  * from the addon's ignore list count as known names. Same rows as the date
  * check (cfg.gluedStatuses). This is not a full grammar check.
  *
+ * PROJECT NAMES: when the comment of a row contains "Plugin Name of the plugin"
+ * or "Theme Name of the theme" (any capitals, any mix of plugin/theme), the
+ * translation must be identical to the original. If it differs, the row ALWAYS
+ * gets "changes requested" with the remark "We do not translate Project Names",
+ * one by one, also in batch mode and also after choosing "Reject" in row-by-row
+ * mode. The other checks are skipped for these rows: a glossary word inside a
+ * name must not be translated. Statuses: cfg.nameStatuses.
+ *
  * FIRST QUESTION (before anything happens): "Batch" or "Row by row".
  *
  *   ROW BY ROW — the original behaviour. A second question asks "Create"
@@ -38,8 +46,11 @@
  *                                  "Reject" in the bulk dropdown, click Apply,
  *                                  paste the combined note in the text box that
  *                                  opens and save it -> ONE action.
+ *                                  Selected project names go first, each with
+ *                                  its own "changes requested".
  *          - "Bulk reject: prepare"  : same, but does NOT save; you check the note
- *                                  and click save yourself.
+ *                                  and click save yourself. Project names
+ *                                  are left alone here.
  *          - "Reject without comment": reject the selected rows in one bulk
  *                                  action, WITHOUT note and without the
  *                                  feedback dialog.
@@ -289,7 +300,27 @@ async function glossaryQaSweep(options = {}) {
         return report;
     }
 
-    await bulkChangesRequested(chosen, decision.note, decision.action === 'bulk-send', cfg, byId);
+    // Project names never go into the bulk reject: each one gets its own
+    // "changes requested" (first, because the bulk save may reload the page).
+    const names = chosen.filter(isNameFinding);
+    const others = chosen.filter((f) => !isNameFinding(f));
+    const save = decision.action === 'bulk-send';
+    let failed = [];
+    if (names.length && save) {
+        failed = await requestChangesForNames(names, cfg, byId);
+    } else if (names.length) {
+        names.forEach((f) => { byId.get(f.rowId).status = 'name-not-handled'; });
+    }
+
+    if (others.length) await bulkChangesRequested(others, decision.note, save, cfg, byId);
+
+    if (names.length && !save) {
+        notify('warning', qaSprintf(__('%s project name(s) were left alone: "changes requested" can only be saved directly. Use "save now" for those.'), names.length));
+    } else if (failed.length) {
+        notify('warning', qaSprintf(__('%1$s of %2$s project name(s) could not be confirmed as "changes requested". Please check them; the rows are listed in the console.'), failed.length, names.length));
+    } else if (!others.length) {
+        notify('info', qaSprintf(__('Glossary check is ready: changes requested for %s project name(s).'), names.length));
+    }
     return report;
 }
 
@@ -371,6 +402,7 @@ function buildConfig(options) {
         glossaryHintText: __('Be aware that some reported verbs may in fact be grammatically correct.'),
         dateWarningText: __('Please use the correct date format, as shown below:'),
         gluedWarningText: __('Please check the word(s) below, they seem to be written together:'),
+        nameWarningText: __('We do not translate Project Names'),
 
         // --- selectors: editor (per-row mode) -------------------------------
         glossaryWordSelector: '.glossary-word',
@@ -384,6 +416,9 @@ function buildConfig(options) {
         dateReasonSelector: 'input[name="feedback_reason"][value="style"]',
         // Feedback reason ticked for words written together.
         gluedReasonSelector: 'input[name="feedback_reason"][value="grammar"]',
+        // Feedback reason ticked for a translated project name. If the form has no
+        // such reason, only the remark is filled in.
+        nameReasonSelector: 'input[name="feedback_reason"][value="branding"]',
         standardTextSelector: 'textarea[name="feedback_comment"]',
         translatorSelector: 'a[href*="profiles.wordpress.org"]',
         // Label of the Meta field that holds the translator (UI language may vary).
@@ -437,6 +472,10 @@ function buildConfig(options) {
         gluedCheck: true,                              // false = no "written together" check
         gluedStatuses: ['waiting', 'current', 'fuzzy'], // rows checked for words written together
         gluedMinBrandLength: 3,  // shortest brand name from the original that is checked
+        nameStatuses: ['waiting', 'current', 'fuzzy'],  // rows checked for project names; [] = off
+        // Comments that mark the original as a project name.
+        nameCommentPattern: /\b(plugin|theme)\s+name\s+of\s+the\s+(plugin|theme)\b/i,
+        nameSaveTimeout: 10000,   // ms to wait until GlotPress has saved a project-name row
         ignorePhrases: [],
         excerptLength: 80,        // chars of the original shown in the bulk note
         openTimeout: 5000,
@@ -463,7 +502,8 @@ function scanRows(cfg) {
     // rejected, the row shows the current translation, which may carry the same
     // wrong date. The glossary check stays limited to cfg.statuses.
     const gluedStatuses = cfg.gluedCheck ? (cfg.gluedStatuses || statuses) : [];
-    const allStatuses = [...new Set([...statuses, ...dateStatuses, ...gluedStatuses])];
+    const nameStatuses = cfg.nameStatuses || [];
+    const allStatuses = [...new Set([...statuses, ...dateStatuses, ...gluedStatuses, ...nameStatuses])];
     const statusSelector = allStatuses.map((s) => `tr.preview.status-${s}`).join(', ');
     const statusOf = (row) => allStatuses.find((s) => row.classList.contains(`status-${s}`)) || '';
     const rows = [...document.querySelectorAll(statusSelector)];
@@ -474,14 +514,19 @@ function scanRows(cfg) {
     for (const row of rows) {
         if (cfg.onlyRow && !(row.id || '').includes(cfg.onlyRow)) continue;
 
-        const commentEl = document.querySelector('#editor-' + row.id + ' .source-details__comment p');
-        if (commentEl && typeof checkComments === 'function'
-            && checkComments(commentEl.innerText.trim()) === false) continue;
-
+        // Project name? Decided before checkComments(), which may skip these rows.
         const status = statusOf(row);
-        const checkGlossary = statuses.includes(status);
-        const checkDates = dateStatuses.includes(status);
-        const checkGlued = gluedStatuses.includes(status);
+        const isName = nameStatuses.includes(status) && isProjectNameRow(row, cfg);
+
+        // Other rows that must not be translated (author, URI): skip.
+        const comment = rowComment(row);
+        if (!isName && comment && typeof checkComments === 'function'
+            && checkComments(comment) === false) continue;
+
+        // A project name must stay as it is, so no other check applies to it.
+        const checkGlossary = !isName && statuses.includes(status);
+        const checkDates = !isName && dateStatuses.includes(status);
+        const checkGlued = !isName && gluedStatuses.includes(status);
 
         const original = row.querySelector('td.original');
         let glossaryWords = checkGlossary && original ? [...original.querySelectorAll(cfg.glossaryWordSelector)] : [];
@@ -500,8 +545,9 @@ function scanRows(cfg) {
         const collapsed = collapseWithMap((originalEl && originalEl.textContent) || '');
         const originalText = collapsed.text;
 
-        // Glossary, date-format and written-together problems end up in one list.
+        // All kinds of problem end up in one list.
         const missing = [
+            ...(isName ? findNameIssues(rawOriginal(row) || originalText, translation) : []),
             ...(glossaryWords.length ? unmetGlossary(glossaryWords, translation, cfg) : []),
             ...(checkDates ? findDateIssues(originalText, translation, cfg) : []),
             ...(checkGlued ? findGluedWords(originalText, translation, cfg) : []),
@@ -709,6 +755,8 @@ function showReviewModal(findings, scanned, cfg) {
             const tr2 = el('td', 'padding:6px;' + wrap, f.translation
                 + (f.status && f.status !== 'waiting' ? ` [${f.status}]` : ''));
             const miss = el('td', 'padding:6px;white-space:pre-line;overflow-wrap:anywhere;', f.missing.map(formatMissingLine).join('\n'));
+            // Project name: show the remark that will be sent below the problem.
+            if (isNameFinding(f)) miss.appendChild(el('div', 'margin-top:4px;color:#b32d2e;font-weight:600;', cfg.nameWarningText));
             const who = el('td', 'padding:6px;color:#50575e;overflow-wrap:anywhere;',
                 [f.translator, f.handle ? `@${f.handle}` : ''].filter(Boolean).join('\n') || '—');
             who.style.whiteSpace = 'pre-line';
@@ -726,6 +774,9 @@ function showReviewModal(findings, scanned, cfg) {
         regen.addEventListener('click', () => { noteEdited = false; refresh(); });
         noteHead.appendChild(regen);
         noteWrap.appendChild(noteHead);
+        // Project names get their own remark, so it is shown apart from the note.
+        const nameRemark = el('div', 'margin-bottom:6px;color:#b32d2e;');
+        noteWrap.appendChild(nameRemark);
         const note = el('textarea', 'width:100%;height:130px;font:12px/1.4 monospace;box-sizing:border-box;');
         note.addEventListener('input', () => { noteEdited = true; });
         noteWrap.appendChild(note);
@@ -783,11 +834,15 @@ function showReviewModal(findings, scanned, cfg) {
                 if (!vis.has(f.rowId)) { selected.delete(f.rowId); boxes.get(f.rowId).checked = false; }
             }
             const chosen = findings.filter((f) => selected.has(f.rowId));
+            const names = chosen.filter(isNameFinding);
             allBox.checked = chosen.length > 0 && chosen.length === vis.size;
+            nameRemark.style.display = names.length ? '' : 'none';
+            nameRemark.textContent = `${qaSprintf(__('Remark for %s project name(s):'), names.length)} ${cfg.nameWarningText}`;
             summary.textContent = qaSprintf(__('%1$s of %2$s checked rows have problems — %3$s selected'),
                 findings.length, scanned, chosen.length)
+                + (names.length ? ` — ${qaSprintf(__('%s project name(s): changes requested one by one, not in the note below'), names.length)}` : '')
                 + (cfg.dryRun ? ` — ${__('DRY RUN: nothing will be changed')}` : '');
-            if (!noteEdited) note.value = formatBulkMessage(chosen, cfg);
+            if (!noteEdited) note.value = formatBulkMessage(chosen.filter((f) => !isNameFinding(f)), cfg);
             actionButtons.forEach((b) => { b.disabled = chosen.length === 0; b.style.opacity = chosen.length ? '1' : '.5'; });
         }
 
@@ -1127,6 +1182,28 @@ async function copyToClipboard(text) {
 // =============================================================================
 // PHASE 2c — PER ROW (the original behaviour)
 // =============================================================================
+// Changes requested for every project-name row, one by one. Waits until GlotPress
+// has replaced the row, so a page reload by a following bulk save can't cut off
+// the request. Returns the rows that failed or could not be confirmed.
+async function requestChangesForNames(names, cfg, byId) {
+    const failed = [];
+    for (const item of names) {
+        const entry = byId.get(item.rowId);
+        await processRow(item, cfg, entry);
+        if (entry.status === 'changes-requested') {
+            const saved = await waitFor(
+                () => !item.row.isConnected || !item.row.classList.contains(`status-${item.status}`),
+                cfg.nameSaveTimeout, 200);
+            if (!saved) entry.status = 'changes-requested-unconfirmed';
+        }
+        if (entry.status !== 'changes-requested') {
+            failed.push(item);
+            console.warn('[glossaryQA] project name:', item.rowId, entry.status, entry.error || '');
+        }
+    }
+    return failed;
+}
+
 async function processRow(item, cfg, entry) {
     const { row, missing: missingInfo } = item;
     try {
@@ -1137,7 +1214,8 @@ async function processRow(item, cfg, entry) {
             return;
         }
 
-        if (cfg.action === 'reject') {
+        // A project name is always "changes requested", never rejected.
+        if (cfg.action === 'reject' && !isNameFinding(item)) {
             activateMetaTab(editor, row, cfg);
             const rej = await waitForEl(() => visibleEl(editor.querySelector(cfg.rejectSelector)), cfg.buttonTimeout);
             if (rej) {
@@ -1156,7 +1234,8 @@ async function processRow(item, cfg, entry) {
         activateMetaTab(editor, row, cfg);
         const reasonSels = reasonSelectors(missingInfo, cfg, false);
         const firstReason = await waitForEl(
-            () => reasonSels.map((sel) => editor.querySelector(sel)).find(Boolean), cfg.buttonTimeout);
+            () => reasonSels.map((sel) => editor.querySelector(sel)).find(Boolean)
+                || (isNameFinding(item) && editor.querySelector(cfg.standardTextSelector)), cfg.buttonTimeout);
         if (!firstReason) {
             entry.status = 'feedback-form-not-ready';
             closeEditor(row, cfg);
@@ -1206,14 +1285,16 @@ async function processRow(item, cfg, entry) {
 // =============================================================================
 // The kinds of problem, in the order they appear in a note. Glossary problems
 // have no `kind` field (they come from unmetGlossary).
-var PROBLEM_KINDS = ['glossary', 'date', 'glued'];
+var PROBLEM_KINDS = ['name', 'glossary', 'date', 'glued'];
 function kindOf(m) { return m.kind || 'glossary'; }
+function isNameFinding(item) { return item.missing.some((m) => kindOf(m) === 'name'); }
 function kindWarning(kind, cfg) {
     // The glossary warning gets the hint line under it (if set).
     const glossary = [cfg.warningText, cfg.glossaryHintText].filter(Boolean).join('\n');
-    return { glossary, date: cfg.dateWarningText, glued: cfg.gluedWarningText }[kind];
+    return { name: cfg.nameWarningText, glossary, date: cfg.dateWarningText, glued: cfg.gluedWarningText }[kind];
 }
 function kindLabel(kind) {
+    if (kind === 'name') return __('project name');
     if (kind === 'date') return __('date format');
     if (kind === 'glued') return __('written together');
     return '';
@@ -1288,6 +1369,44 @@ function excerpt(s, n) {
 // =============================================================================
 // MATCHING ENGINE (unchanged)
 // =============================================================================
+// The translators' comment in the row's editor, or ''. The editor is in the page
+// even when it is closed, so nothing has to be opened. The editor's id has no
+// "preview-" in it, unlike row.id.
+function rowComment(row) {
+    const editor = getEditorFor(row);
+    const el = editor && (editor.querySelector('.source-details__comment p')
+        || editor.querySelector('.source-details__comment'));
+    return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '';
+}
+
+// The untouched original from the row's editor, or '' if it isn't there.
+function rawOriginal(row) {
+    const editor = getEditorFor(row);
+    const el = editor && editor.querySelector('span.original-raw');
+    return el ? el.textContent || '' : '';
+}
+
+// Is the original a project name, according to its comment? True for comments
+// that contain cfg.nameCommentPattern (any capitals), and for every comment with
+// "name" in it that the addon's checkComments() marks as not to be translated.
+function isProjectNameRow(row, cfg) {
+    const comment = rowComment(row);
+    if (!comment) return false;
+    if (cfg.nameCommentPattern && cfg.nameCommentPattern.test(comment)) return true;
+    return /\bname\b/i.test(comment)
+        && typeof checkComments === 'function' && checkComments(comment) === false;
+}
+
+// A project name must be identical to the original, capitals included. Only
+// differences in whitespace are ignored. Same shape as the other problems.
+function findNameIssues(originalText, translation) {
+    const clean = (t) => (t || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    const original = clean(originalText);
+    const translated = clean(translation);
+    if (!original || !translated || original === translated) return [];
+    return [{ kind: 'name', word: translated, expected: [original], needed: 1, found: 0 }];
+}
+
 // Dates in a format that is wrong for the locale (cfg.dateFormat). Returned in
 // the same shape as a missing glossary term, with kind 'date', so they flow
 // through the list, the note and the bulk action unchanged. A date copied from
@@ -1355,6 +1474,7 @@ function findGluedWords(originalText, translation, cfg) {
 // Feedback-reason checkboxes to tick for a set of problems.
 function reasonSelectors(missing, cfg, bulk) {
     const sel = {
+        name: cfg.nameReasonSelector,
         glossary: bulk ? cfg.bulkReasonSelector : cfg.glossaryCheckboxSelector,
         date: cfg.dateReasonSelector,
         glued: cfg.gluedReasonSelector,
@@ -1380,7 +1500,7 @@ function textWithoutLocalLabel(root, cfg) {
     const pieces = [];
     const collect = (node) => {
         if (node.nodeType === 3) pieces.push(node.nodeValue || '');
-        else [...node.childNodes].forEach(collect);
+        else[...node.childNodes].forEach(collect);
     };
     collect(root);
     while (pieces.length && !pieces[pieces.length - 1].trim()) pieces.pop();
