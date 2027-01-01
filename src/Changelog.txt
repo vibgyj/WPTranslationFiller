@@ -226,3 +226,4 @@ Version 4.1.26 Fixed the glossary for single line translation with Gemini, the t
 Version 4.1.26 Added page translation with Gemini, rows are now sent in batches, this way it will be faster
 Version 4.1.27 Chrome: added missing scripts and removed test files from the manifest
 Version 4.1.27 Firefox: added missing scripts and permissions, options can now be opened from the add-ons manager
+Version 4.1.28 Fixed an error message when translating a plural, it did not find the second postion in the array, now it will find the second position in the array

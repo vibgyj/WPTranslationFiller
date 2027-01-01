@@ -5244,7 +5244,6 @@ function check_span_missing(row, plural_line) {
         }
         else {
 
-
             //console.debug("ul found:", ul)
             var li2 = document.createElement("li");
             // PSS 123
@@ -6718,6 +6717,7 @@ async function processTransl(original, translatedText, language, record, rowId, 
     var textareaElem2;
     var textareaElem3;
     var textareaElem4;
+    var previewElem2;
     let formal = checkFormal(false);
     const start = Date.now()
     var mytranslatedText;
@@ -6882,11 +6882,14 @@ async function processTransl(original, translatedText, language, record, rowId, 
                     //console.debug("preview:",translationSpans)
                     //console.debug("translationSpans:", translationSpans.length, translationSpans,plural_line)
                     // 20-11-2026 We need to add 1 to the found preview otherwise the single line will be updated instead of the plural line, but if the label "locale" is present, then we need to subtract 1 from the found preview
-                    let previewElem2 = translationSpans[plural_line] + 1 || null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
-                    if (previewElem2 == null) {
-                        let previewElem2 = translationSpans[plural_line] - 1 || null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
-
+                    if (translationSpans.length == 2 && plural_line == 2) {
+                        previewElem2 = translationSpans[1] || null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
+                        //console.debug("plural_line:", plural_line, "previewElem2:", previewElem2)
                     }
+                    else {
+                        previewElem2 = translationSpans[2] || null;   // plural_line 2 -> index 1 = Plural-span, but if the label "locale" is present, then index 2 = Plural-span" 
+                    }
+                    
                     //console.debug("plural_line:", plural_line, "previewElem2:", previewElem2) 
                     if (previewElem2 != null && plural_line != 1) {
                         previewElem2.innerText = mytranslatedText;

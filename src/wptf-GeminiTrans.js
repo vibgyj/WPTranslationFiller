@@ -125,7 +125,8 @@ async function translateWithGemini(original, destlang, record, replacePreVerb, r
                     spellCheckIgnore,
                     locale
                 );
-
+                //console.debug("Final text:", "'" + finalText + "'");
+                //console.debug("Original text:", "'" + original + "'");
                 processTransl(
                     original,
                     finalText,

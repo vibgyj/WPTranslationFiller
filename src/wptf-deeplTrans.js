@@ -19,7 +19,7 @@ async function translateText(
 
     const myformat = destlang === "RO" ? "0" : "1";
      let isFree = DeeplFree === true || DeeplFree === "true"; // handle boolean or string
-    
+    //console.debug("DeepL preprocessed original:", originalPreProcessed); 
     const url = isFree === true ? "https://api-free.deepl.com/v2/translate" : "https://api.deepl.com/v2/translate";
     const requestBody = {
         auth_key: apikeyDeepl,
@@ -29,6 +29,7 @@ async function translateText(
         formality: formal_value,
         preserve_formatting: myformat,
         tag_handling: "xml",
+        tag_handling_version: "v1",
         ignore_tags: "x",
         split_sentences: "nonewlines",
         outline_detection: "0",
